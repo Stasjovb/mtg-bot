@@ -66,9 +66,13 @@
   alone. Run them with `scripts/run_isolated_tests.py` (own subprocess, no
   coverage), or directly: `pytest -m isolated --override-ini=addopts= --no-cov`.
 - Run browser-driven E2E tests (opt-in, skipped by default):
-  `MTG_BOT_E2E=1 .venv/Scripts/python.exe -m pytest tests/test_e2e.py`
+  `MTG_BOT_E2E=1 MTG_BOT_CARD_POOL=fish .venv/Scripts/python.exe -m pytest tests/test_e2e.py --no-cov`
+  (`MTG_BOT_CARD_POOL=fish`: the UI plays only Forgetful Fish, whose cards
+  are not in the default `all` pool, so without it every game start
+  returns 400. Unset it again before the unit suite.)
   First time only: `.venv/Scripts/python.exe -m pip install playwright`
   then `.venv/Scripts/python.exe -m playwright install chromium`.
+  How to write and debug them: [`docs/E2E_TESTING.md`](docs/E2E_TESTING.md).
 - Run JS unit tests for the static UI bundle (Vitest + jsdom):
   `npm test`
   First time only: `npm install` (requires Node 18+).
