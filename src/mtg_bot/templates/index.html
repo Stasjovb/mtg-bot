@@ -18,6 +18,9 @@
     <button type="button" id="tab-play" class="mode-tab" role="tab"
             aria-selected="false" aria-controls="panel-play">Play</button>
   </div>
+  <!-- During a game the setup form folds away; this opens it again. -->
+  <button type="button" id="iplay-setup-toggle" class="setup-toggle"
+          aria-expanded="false" title="Show the game setup to start a new game">New game&hellip;</button>
   <button type="button" id="feedback-open" class="feedback-open"
           title="Report a problem or suggestion (saved with this game)">Feedback</button>
 
@@ -137,17 +140,6 @@
   </div>
 </div>
 
-<!-- Interactive play: decision panel (replaces the scrubber in play mode) -->
-<div id="decision-panel" class="decision-panel hidden" aria-label="Decision panel" aria-live="polite">
-  <div id="decision-waiting" class="decision-waiting hidden">
-    <span class="decision-spinner"></span> Bot is thinking&hellip;
-  </div>
-  <div id="decision-body" class="decision-body hidden">
-    <div id="decision-prompt" class="decision-prompt"></div>
-    <div id="decision-options" class="decision-options"></div>
-  </div>
-</div>
-
 <main id="board" class="board hidden" aria-label="Game board">
   <section class="player-row opponent" id="row-p1"></section>
   <!-- The turn's phases, between the two players. -->
@@ -161,6 +153,16 @@
           Yield when I have no available actions
         </button>
         <button type="button" id="phase-menu-clear" role="menuitem">Clear all stops</button>
+      </div>
+    </div>
+    <!-- Interactive play: the prompt and its buttons, on the middle bar beside the phases (as on MTGO). -->
+    <div id="decision-panel" class="decision-panel hidden" aria-label="Decision panel" aria-live="polite">
+      <div id="decision-waiting" class="decision-waiting hidden">
+        <span class="decision-spinner"></span> Bot is thinking&hellip;
+      </div>
+      <div id="decision-body" class="decision-body hidden">
+        <div id="decision-prompt" class="decision-prompt"></div>
+        <div id="decision-options" class="decision-options"></div>
       </div>
     </div>
   </section>

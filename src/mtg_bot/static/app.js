@@ -378,10 +378,13 @@ function renderSnapshot(summary, snap) {
   els.board.classList.remove('hidden');
   els.logPanel.classList.remove('hidden');
 
-  const p0 = snap.players.find(p => p.id === 0);
-  const p1 = snap.players.find(p => p.id === 1);
-  renderPlayer(els.rowP1, p1, snap, /* isTop */ true);
-  renderPlayer(els.rowP0, p0, snap, /* isTop */ false);
+  // The bottom row is Player 0, or in a game you play, your own seat (as
+  // on MTGO, you always sit at the bottom).
+  const bottomId = bottomSeat();
+  const bottom = snap.players.find(p => p.id === bottomId) || snap.players[0];
+  const top = snap.players.find(p => p !== bottom);
+  renderPlayer(els.rowP1, top, snap, /* isTop */ true);
+  renderPlayer(els.rowP0, bottom, snap, /* isTop */ false);
   renderStack(els.rowStack, snap);
   renderLog(els.logBody, snap);
   renderFishZones(snap);
@@ -389,6 +392,27 @@ function renderSnapshot(summary, snap) {
   renderPhaseTracker(snap);
   drawCombatArrows(snap);
   renderSearchPanel(snap);
+}
+
+// In a game you play (body.in-game) your seat is drawn at the bottom and
+// the players are named You and Bot (or Opponent); otherwise Player 0 is
+// at the bottom.
+function playingSeat() {
+  if (!document.body.classList.contains('in-game')) return null;
+  if (typeof iplay === 'undefined' || !iplay || iplay.humanPlayerId == null) return null;
+  return iplay.humanPlayerId;
+}
+
+function bottomSeat() {
+  const seat = playingSeat();
+  return seat == null ? 0 : seat;
+}
+
+function playerName(pid) {
+  const seat = playingSeat();
+  if (seat == null) return `Player ${pid}`;
+  if (pid === seat) return 'You';
+  return iplay.pvp ? 'Opponent' : 'Bot';
 }
 
 // Toggle the decision-detail panel's body open/closed. Header + toggle
@@ -1134,7 +1158,8 @@ function sidePanel(p, snap) {
   if (snap.is_over && !snap.is_draw && snap.winner_id === p.id) pname.classList.add('winner');
   if (p.has_lost) pname.classList.add('loser');
   const activeDot = (snap.active_player_idx === p.id && !snap.is_over) ? ' ⬤' : '';
-  pname.textContent = `Player ${p.id}${activeDot}`;
+  pname.textContent = `${playerName(p.id)}${activeDot}`;
+  pname.title = `Player ${p.id}`;
   nameRow.appendChild(pname);
   side.appendChild(nameRow);
 
@@ -1372,18 +1397,20 @@ function battlefieldEl(p, isTop) {
   const others   = p.battlefield.filter(o => !o.is_land && !o.is_creature_now);
   const creatures = p.battlefield.filter(o => !o.is_land &&  o.is_creature_now);
 
-  const creaturesRow = rowOfCards(groupBattlefield(creatures), 'bf-row creatures', true);
+  const creaturesRow = document.createElement('div');
+  creaturesRow.className = 'bf-row creatures';
+  groupBattlefield(creatures).forEach(g => creaturesRow.appendChild(groupEl(g)));
 
   // Back row: lands on the left, non-land non-creatures on the right.
   const backRow = document.createElement('div');
   backRow.className = 'bf-row back';
-  groupBattlefield(lands).forEach(c => backRow.appendChild(cardEl(c, { permanent: true })));
+  groupBattlefield(lands).forEach(g => backRow.appendChild(groupEl(g)));
   if (lands.length > 0 && others.length > 0) {
     const sep = document.createElement('div');
     sep.className = 'back-row-sep';
     backRow.appendChild(sep);
   }
-  groupBattlefield(others).forEach(c => backRow.appendChild(cardEl(c, { permanent: true })));
+  groupBattlefield(others).forEach(g => backRow.appendChild(groupEl(g)));
 
   // Back row is furthest from the stack; creatures row is closest.
   bf.append(isTop ? backRow : creaturesRow, isTop ? creaturesRow : backRow);
@@ -1404,15 +1431,30 @@ function groupBattlefield(cards) {
   for (const c of cards) {
     const key = stackKey(c);
     if (groups.has(key)) {
-      groups.get(key).stack_count += 1;
+      const g = groups.get(key);
+      g.stack_count += 1;
+      g.members.push(c);
     } else {
       // Shallow-copy with stack_count so we don't mutate the snapshot.
-      const proxy = Object.assign({}, c, { stack_count: 1 });
+      const proxy = Object.assign({}, c, { stack_count: 1, members: [c] });
       groups.set(key, proxy);
       order.push(proxy);
     }
   }
   return order;
+}
+
+// A group of identical permanents on the board: one card, or a pile with
+// every member drawn as its own card, fanned out (as MTGO piles lands), so
+// each one can be clicked -- tapped for mana, attacked with -- on its own.
+function groupEl(g) {
+  if (!g.members || g.members.length < 2) return cardEl(g, { permanent: true });
+  const pile = document.createElement('div');
+  pile.className = 'pile';
+  if (g.tapped) pile.classList.add('tapped-pile');
+  pile.title = `${g.members.length}× ${g.name}`;
+  g.members.forEach(c => pile.appendChild(cardEl(c, { permanent: true })));
+  return pile;
 }
 
 function stackKey(c) {
@@ -1435,12 +1477,14 @@ function stackKey(c) {
     c.attached_to ? c.attached_to.id : null,
     c.effective_power ?? null,
     c.effective_toughness ?? null,
+    Array.isArray(c.land_types_now) ? c.land_types_now.join('/') : null,
   ]);
 }
 
 function handEl(p) {
   const hand = document.createElement('div');
   hand.className = 'hand';
+  hand.style.setProperty('--hand-n', String(Math.max(1, p.hand_size || p.hand.length)));
   p.hand.forEach(c => hand.appendChild(cardEl(c, { permanent: false })));
   // If hand_size > revealed cards, the rest are hidden from us — render
   // face-down placeholders so the count is still visible.
@@ -1456,13 +1500,6 @@ function faceDownCardEl() {
   el.className = 'card face-down';
   el.title = 'Face-down (opponent hand hidden)';
   return el;
-}
-
-function rowOfCards(cards, cls, permanent) {
-  const row = document.createElement('div');
-  row.className = cls;
-  cards.forEach(c => row.appendChild(cardEl(c, { permanent })));
-  return row;
 }
 
 function cardEl(c, { permanent }) {
@@ -1504,6 +1541,19 @@ function cardEl(c, { permanent }) {
       el.appendChild(sb);
     }
 
+    // A land whose type an effect changed (Vision Charm: Islands become
+    // Swamps until end of turn): its image no longer says what it is.
+    if (Array.isArray(c.land_types_now)) {
+      const now = c.land_types_now;
+      const b = document.createElement('div');
+      b.className = 'land-type-badge';
+      b.dataset.landType = now.length === 1 ? now[0] : '';
+      b.textContent = now.length ? now.join(' ') : 'No type';
+      b.title = now.length
+        ? `${c.name} is now: ${now.join(', ')}`
+        : `${c.name} has no basic land type now`;
+      el.appendChild(b);
+    }
     if (c.is_creature_now) {
       const pt = document.createElement('div');
       pt.className = 'pt-badge';
@@ -2014,8 +2064,29 @@ const tabPlay    = document.getElementById('tab-play');
 const panelWatch = document.getElementById('play-form');
 const panelPlay  = document.getElementById('iplay-form');
 
+// A game you play takes the whole screen (MTGO style): the setup form folds
+// away until "New game..." opens it again.
+const setupToggle = document.getElementById('iplay-setup-toggle');
+
+function setInGame(on) {
+  document.body.classList.toggle('in-game', !!on);
+  setSetupOpen(false);
+}
+
+function setSetupOpen(open) {
+  document.body.classList.toggle('setup-open', !!open);
+  if (setupToggle) setupToggle.setAttribute('aria-expanded', String(!!open));
+}
+
+if (setupToggle) {
+  setupToggle.addEventListener('click', () => {
+    setSetupOpen(!document.body.classList.contains('setup-open'));
+  });
+}
+
 function switchMode(toPlay) {
   const playMode = !!toPlay;
+  if (!playMode) setInGame(false);
   tabWatch.classList.toggle('active', !playMode);
   tabPlay .classList.toggle('active',  playMode);
   tabWatch.setAttribute('aria-selected', String(!playMode));
@@ -2183,6 +2254,7 @@ async function joinFromLink() {
     pollTimer: null,
     lastPending: null,
   };
+  setInGame(true);
   elsI.decisionPanel.classList.remove('hidden');
   els.board.classList.remove('hidden');
   els.logPanel.classList.remove('hidden');
@@ -2220,6 +2292,9 @@ async function startInteractiveGame() {
       lastPending:   null,
     };
     if (data.join_path) showShareLink(location.origin + data.join_path);
+    setInGame(true);
+    // The other player's link stays on screen until they have it.
+    if (data.join_path) setSetupOpen(true);
     elsI.decisionPanel.classList.remove('hidden');
     els.board    .classList.remove('hidden');
     els.logPanel .classList.remove('hidden');
@@ -2349,8 +2424,12 @@ function renderDecision(pending, trail = []) {
   // A lone Pass is the common case. It is answered for the player (yield)
   // unless this phase is a stop or yield is off; then it is shown, with the
   // phases passed since the last human answer animated first.
-  const solePass = type === 'choose_action' && pending.options.length === 1
-    && pending.options[0].type === 'pass';
+  // Tapping a land for mana is always possible and is not a reason to stop:
+  // a Pass whose only company is land taps is still a lone Pass.
+  const realOptions = type === 'choose_action'
+    ? pending.options.filter(o => o.type !== 'tap_mana') : null;
+  const solePass = type === 'choose_action' && realOptions.length === 1
+    && realOptions[0].type === 'pass';
   // A decision with a real choice ends a pass mode: the player is asked.
   if (passMode && !solePass) passMode = null;
   const autoPass = solePass && shouldYieldHere();
@@ -2445,6 +2524,10 @@ function renderChooseAction(pending) {
       const list = byPermId.get(opt.source_id) || [];
       list.push(opt);
       byPermId.set(opt.source_id, list);
+    } else if (opt.type === 'tap_mana') {
+      const list = byPermId.get(opt.land_id) || [];
+      list.push(opt);
+      byPermId.set(opt.land_id, list);
     } else if (opt.type === 'station') {
       const list = byPermId.get(opt.spacecraft_id) || [];
       list.push(opt);
@@ -2454,11 +2537,15 @@ function renderChooseAction(pending) {
 
   // Bottom panel: status + Pass button. Cards / permanents are clickable
   // in-place on the board.
-  const playableCount = byCardId.size + byPermId.size;
+  const tapOnly = (opts) => opts.every(o => o.type === 'tap_mana');
+  const playableCount = byCardId.size
+    + [...byPermId.values()].filter(opts => !tapOnly(opts)).length;
+  const canTap = [...byPermId.values()].some(opts => opts.some(o => o.type === 'tap_mana'));
   elsI.prompt.textContent =
     playableCount === 0
-      ? 'You have priority — pass to continue.'
-      : 'Click a card to play, a permanent to activate, or pass priority.';
+      ? (canTap ? 'Your priority: tap lands for mana, or pass.'
+                : 'Your priority: pass to continue.')
+      : 'Your priority: play a card, use a permanent, or tap lands for mana.';
   elsI.options.replaceChildren();
   if (passOpt) {
     const passBtn = document.createElement('button');
@@ -2507,10 +2594,12 @@ function renderChooseAction(pending) {
     });
   });
 
-  // Highlight clickable permanents on battlefield.
+  // Highlight clickable permanents on battlefield. A land that can only be
+  // tapped for mana gets a quieter mark than a card with something to do.
   byPermId.forEach((opts, oid) => {
     document.querySelectorAll(`.battlefield .card[data-obj-id="${oid}"]`).forEach(el => {
-      el.classList.add('actionable');
+      el.classList.add(tapOnly(opts) ? 'mana-tappable' : 'actionable');
+      if (tapOnly(opts) && opts.length === 1) el.title = opts[0].label;
       el.addEventListener('click', (ev) => {
         ev.stopPropagation();
         chooseFromOptions(el, opts);
@@ -2807,21 +2896,146 @@ function renderChooseSurveil(pending) {
 // ---------------------------------------------------------------------------
 
 function renderChooseMode(pending) {
-  openDecisionModal('Choose a Mode', () => {
+  const src = pending.source || null;
+  let title = 'Choose';
+  if (src && src.when === 'cast') title = `Choose one — ${src.name}`;
+  else if (src) title = src.name;
+  openDecisionModal(title, () => {
     const body = elsI.modalBody;
     body.replaceChildren();
+    const wrap = document.createElement('div');
+    wrap.className = 'mode-picker';
+    if (src && src.scryfall_id) {
+      const art = document.createElement('div');
+      art.className = 'mode-card';
+      art.style.backgroundImage = `url('/card_image/${src.scryfall_id}/normal')`;
+      art.title = src.name;
+      wrap.appendChild(art);
+    }
+    const choices = document.createElement('div');
+    choices.className = 'mode-choices';
+    wrap.appendChild(choices);
+    body.appendChild(wrap);
+    if (Array.isArray(pending.land_type_change) && pending.land_type_change.length) {
+      renderLandTypeChange(choices, pending.land_type_change);
+    } else {
+      renderModeList(choices, pending.modes || []);
+    }
+  });
+}
+
+// "target player mills 4 cards" -> "Target player mills 4 cards."
+function modeSentence(text) {
+  const t = String(text || '').trim();
+  if (!t) return t;
+  const first = t.charAt(0).toUpperCase() + t.slice(1);
+  return /[.!?]$/.test(first) ? first : `${first}.`;
+}
+
+function renderModeList(box, modes) {
+  const list = document.createElement('div');
+  list.className = 'decision-list mode-list';
+  const buttons = modes.map(m => {
+    const btn = document.createElement('button');
+    btn.type = 'button';
+    btn.className = 'decision-list-item mode-btn';
+    btn.textContent = modeSentence(m.description);
+    btn.dataset.idx = String(m.idx);
+    btn.addEventListener('click', () => submitAction({ idx: m.idx }));
+    list.appendChild(btn);
+    return btn;
+  });
+  // A long list (naming a card) gets a filter box.
+  if (modes.length > 12) {
+    const filter = document.createElement('input');
+    filter.type = 'search';
+    filter.className = 'mode-filter';
+    filter.placeholder = 'Type to filter';
+    filter.addEventListener('input', () => {
+      const q = filter.value.trim().toLowerCase();
+      buttons.forEach(b => {
+        b.hidden = q !== '' && !b.textContent.toLowerCase().includes(q);
+      });
+    });
+    box.appendChild(filter);
+  }
+  box.appendChild(list);
+}
+
+// Vision Charm's land-type change: first the land type, then the basic
+// land type it becomes. ``pairs`` is the server's list of
+// {idx, from, to, lands, your_lands}.
+function renderLandTypeChange(box, pairs) {
+  const froms = [];
+  pairs.forEach(p => {
+    if (!froms.some(f => f.type === p.from)) {
+      froms.push({ type: p.from, lands: p.lands || 0, yours: p.your_lands || 0 });
+    }
+  });
+  // Types on the battlefield first (most lands first); the rest keep order.
+  const order = froms.slice().sort((a, b) => (b.lands > 0) - (a.lands > 0) || b.lands - a.lands);
+
+  const landCount = (f) => {
+    if (!f.lands) return 'no lands';
+    const word = f.lands === 1 ? 'land' : 'lands';
+    return `${f.lands} ${word} (${f.yours} yours)`;
+  };
+
+  const stepOne = () => {
+    box.replaceChildren();
+    const hint = document.createElement('p');
+    hint.className = 'decision-hint mode-step';
+    hint.textContent = 'Step 1 of 2: choose a land type.';
+    box.appendChild(hint);
     const list = document.createElement('div');
-    list.className = 'decision-list';
-    (pending.modes || []).forEach(m => {
+    list.className = 'decision-list mode-list';
+    order.forEach(f => {
       const btn = document.createElement('button');
       btn.type = 'button';
-      btn.className = 'decision-list-item';
-      btn.textContent = m.description;
-      btn.addEventListener('click', () => submitAction({ idx: m.idx }));
+      btn.className = 'decision-list-item mode-btn land-type-btn';
+      btn.dataset.landType = f.type;
+      if (!f.lands) btn.classList.add('muted');
+      const nm = document.createElement('span');
+      nm.className = 'land-type-name';
+      nm.textContent = f.type;
+      const ct = document.createElement('span');
+      ct.className = 'land-type-count';
+      ct.textContent = landCount(f);
+      btn.append(nm, ct);
+      btn.addEventListener('click', () => stepTwo(f));
       list.appendChild(btn);
     });
-    body.appendChild(list);
-  });
+    box.appendChild(list);
+  };
+
+  const stepTwo = (f) => {
+    box.replaceChildren();
+    const hint = document.createElement('p');
+    hint.className = 'decision-hint mode-step';
+    hint.textContent = `Step 2 of 2: each ${f.type} — ${landCount(f)} — becomes, until end of turn:`;
+    box.appendChild(hint);
+    const list = document.createElement('div');
+    list.className = 'decision-list mode-list';
+    pairs.filter(p => p.from === f.type).forEach(p => {
+      const btn = document.createElement('button');
+      btn.type = 'button';
+      btn.className = 'decision-list-item mode-btn land-type-btn';
+      btn.dataset.landType = p.to;
+      btn.textContent = p.to;
+      btn.title = `Each ${f.type} becomes a ${p.to} until end of turn`;
+      btn.addEventListener('click', () => submitAction({ idx: p.idx }));
+      list.appendChild(btn);
+    });
+    box.appendChild(list);
+    const back = document.createElement('button');
+    back.type = 'button';
+    back.className = 'decision-no mode-back';
+    back.textContent = 'Back';
+    back.addEventListener('click', stepOne);
+    box.appendChild(back);
+  };
+
+  stepOne();
 }
 
 // ---------------------------------------------------------------------------
@@ -2829,7 +3043,8 @@ function renderChooseMode(pending) {
 // ---------------------------------------------------------------------------
 
 function renderChooseModes(pending) {
-  openDecisionModal('Choose Modes', () => {
+  const src = pending.source || null;
+  openDecisionModal(src ? `Choose modes — ${src.name}` : 'Choose Modes', () => {
     const selected = new Set();
     const body = elsI.modalBody;
     body.replaceChildren();
@@ -2846,7 +3061,7 @@ function renderChooseModes(pending) {
         if (cb.checked) selected.add(m.idx);
         else selected.delete(m.idx);
       });
-      label.append(cb, ` ${m.description}`);
+      label.append(cb, ` ${modeSentence(m.description)}`);
       body.appendChild(label);
     });
     const btn = document.createElement('button');
