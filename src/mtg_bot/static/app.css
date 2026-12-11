@@ -295,6 +295,19 @@ body { display: grid; grid-template-columns: 1fr 460px;
                        transform: rotate(45deg); }
 .card .loyalty-badge span { transform: rotate(-45deg); }
 
+/* A land's changed basic land type (Vision Charm), across its middle. */
+.card .land-type-badge { position: absolute; left: 4%; right: 4%; top: 42%;
+                         padding: 1px 2px; border-radius: 3px; text-align: center;
+                         font-size: 0.7em; font-weight: 700; line-height: 1.25;
+                         background: rgba(20, 20, 28, 0.9); color: #fff;
+                         border: 1px solid rgba(255,255,255,0.6);
+                         box-shadow: 0 1px 4px rgba(0,0,0,0.6); pointer-events: none; }
+.card .land-type-badge[data-land-type="Plains"]   { background: #e9e1bd; color: #2a2410; }
+.card .land-type-badge[data-land-type="Island"]   { background: #2f7fc4; }
+.card .land-type-badge[data-land-type="Swamp"]    { background: #4a3d50; }
+.card .land-type-badge[data-land-type="Mountain"] { background: #c4502f; }
+.card .land-type-badge[data-land-type="Forest"]   { background: #2f8048; }
+
 /* Attached-to label (Equipment/Aura host indicator) — sits along the bottom
    of the card with the host's name. Small yellow band like MTGO uses. */
 .card .attached-to { position: absolute; left: 0; right: 0; bottom: 0;
@@ -688,6 +701,38 @@ body.fish-mode { grid-template-columns: 1fr minmax(360px, 600px); }
 .decision-decline { background: var(--bg); color: var(--muted);
                     border: 1px solid var(--panel-edge); }
 
+/* Mode picker: the card on the left, its choices on the right. */
+.decision-modal-inner:has(.mode-picker) { max-width: 720px; }
+.mode-picker  { display: flex; gap: 1em; align-items: flex-start; }
+.mode-card    { flex: 0 0 auto; width: 220px; aspect-ratio: 488 / 680;
+                border-radius: 11px; background-size: cover;
+                background-position: center; background-color: var(--panel-edge);
+                box-shadow: 0 4px 16px rgba(0,0,0,0.5); }
+.mode-choices { flex: 1 1 auto; display: flex; flex-direction: column;
+                gap: 0.6em; min-width: 0; }
+.mode-list    { gap: 0.45em; }
+.mode-btn     { font-size: 1em; padding: 0.75em 1em; line-height: 1.3;
+                border: 1px solid #3d4f78; }
+.mode-btn:hover { border-color: var(--accent); }
+.mode-step    { font-size: 0.95em; color: var(--ink); }
+.mode-filter  { padding: 0.45em 0.6em; border-radius: 4px; border: 1px solid #3d4f78;
+                background: var(--bg); color: var(--ink); }
+.land-type-btn { display: flex; justify-content: space-between; align-items: center;
+                 gap: 1em; font-weight: 600; }
+.land-type-btn.muted { opacity: 0.6; font-weight: 400; }
+.land-type-count { color: var(--muted); font-weight: 400; font-size: 0.85em; }
+.land-type-btn[data-land-type="Plains"]   { border-left: 6px solid #f3ecc8; }
+.land-type-btn[data-land-type="Island"]   { border-left: 6px solid #3d8fd6; }
+.land-type-btn[data-land-type="Swamp"]    { border-left: 6px solid #6b5a70; }
+.land-type-btn[data-land-type="Mountain"] { border-left: 6px solid #d9603b; }
+.land-type-btn[data-land-type="Forest"]   { border-left: 6px solid #3f9a57; }
+.mode-back    { align-self: flex-start; }
+@media (max-width: 640px) {
+  .mode-picker { flex-direction: column; align-items: center; }
+  .mode-card   { width: 160px; }
+  .mode-choices { width: 100%; }
+}
+
 /* Card-art grid for multi-pick */
 .decision-card-grid { display: flex; flex-wrap: wrap; gap: 0.4em; }
 .decision-card-option { width: var(--card-w); height: var(--card-h);
@@ -761,6 +806,14 @@ body.fish-mode { grid-template-columns: 1fr minmax(360px, 600px); }
 .card.actionable:hover {
   outline-width: 3px;
   filter: brightness(1.15);
+}
+/* A land you can tap for mana: no glow (it is almost always true), just a
+   pointer and a lift on hover, as on MTGO. */
+.card.mana-tappable { cursor: pointer; }
+.card.mana-tappable:hover {
+  outline: 2px solid #6db0e6;
+  outline-offset: 1px;
+  filter: brightness(1.12);
 }
 /* Play: a larger hand, and the cards you can play lift out of it (Arena style). */
 .hand { --card-w: 150px; --card-h: 210px; }
@@ -911,3 +964,150 @@ body.fish-mode { grid-template-columns: 1fr minmax(360px, 600px); }
 .feedback-thumb img { height: 48px; border-radius: 4px; display: block; }
 .feedback-thumb button { position: absolute; top: -6px; right: -6px; padding: 0 5px;
   border-radius: 50%; line-height: 1.2; }
+
+
+/* ============================================================
+   Piles: identical permanents fanned out, each its own card.
+   ============================================================ */
+
+.pile { display: flex; flex-shrink: 0; align-items: flex-start; }
+.pile > .card + .card { margin-left: calc(var(--card-w) * -0.74); }
+/* A tapped card keeps its upright layout box and is turned by a transform,
+   with side margins making room; this overlap leaves about a quarter of each
+   turned card showing. */
+.pile > .card.tapped + .card.tapped { margin-left: calc(var(--card-h) * -0.6); }
+.pile > .card { box-shadow: -2px 0 4px rgba(0,0,0,0.55); }
+.pile > .card:hover { filter: brightness(1.12); }
+
+/* ============================================================
+   MTGO-style play screen (body.in-game, set while you play a game)
+   ============================================================ */
+
+.setup-toggle { display: none; }
+body.in-game .setup-toggle { display: inline-block; background: var(--panel-edge);
+  color: var(--ink); border: 1px solid #3d4f78; border-radius: 4px;
+  padding: 0.3em 0.8em; cursor: pointer; font-weight: 600; font-size: 0.85em; }
+body.in-game .setup-toggle:hover,
+body.in-game.setup-open .setup-toggle { background: var(--accent); color: #0b1730; }
+
+body.in-game {
+  --bf-card-h: clamp(72px, 12.2vh, 158px);
+  --hand-card-h: clamp(100px, 19vh, 230px);
+  --opp-hand-card-h: clamp(40px, 6vh, 72px);
+  height: 100vh; min-height: 0; overflow: hidden;
+  grid-template-columns: 1fr clamp(280px, 24vw, 380px);
+  grid-template-rows: auto minmax(0, 1fr);
+}
+body.in-game .top-bar { grid-row: 1; position: relative; padding: 0.3em 0.8em;
+  gap: 0.8em; flex-wrap: nowrap; }
+body.in-game .top-bar .status { flex-basis: auto; margin: 0; white-space: nowrap;
+  overflow: hidden; text-overflow: ellipsis; min-width: 0; }
+body.in-game #iplay-form { display: none; }
+body.in-game.setup-open #iplay-form { display: flex; position: absolute; z-index: 300;
+  top: 100%; left: 0; right: 0; padding: 0.8em 1em; background: var(--panel);
+  border-bottom: 1px solid var(--panel-edge);
+  box-shadow: 0 10px 24px rgba(0,0,0,0.6); max-height: 80vh; overflow-y: auto; }
+body.in-game #bottom-controls { display: none; }
+
+body.in-game .board { grid-row: 2; grid-column: 1; display: flex; flex-direction: column;
+  gap: 0.25em; padding: 0.3em 0.4em; overflow: hidden; min-height: 0;
+  background: radial-gradient(ellipse at 50% 50%, #1b2233 0%, #11141d 70%, #0c0e14 100%); }
+body.in-game .right-col { grid-row: 2; grid-column: 2; min-height: 0; }
+
+/* A player's half: the info box on the left, the battlefield and hand right. */
+body.in-game .player-row { flex: 1 1 0; min-height: 0;
+  grid-template-columns: 150px minmax(0, 1fr); gap: 0.4em; padding: 0.25em 0.3em;
+  background: rgba(10, 12, 18, 0.35); border: 1px solid rgba(255,255,255,0.05);
+  border-radius: 8px; }
+body.in-game .player-row.you { flex-grow: 1.45; }
+body.in-game .player-row.active { border-color: rgba(212, 196, 106, 0.55);
+  box-shadow: inset 0 0 0 1px rgba(212, 196, 106, 0.25); }
+body.in-game .zones-region { display: flex; flex-direction: column; gap: 0.2em;
+  min-height: 0; min-width: 0; }
+
+body.in-game .battlefield { flex: 1 1 auto; min-height: 0; overflow: auto;
+  --card-h: var(--bf-card-h); --card-w: calc(var(--bf-card-h) * 0.716);
+  background: transparent; border: none; padding: 0.15em 0.2em; gap: 0.2em;
+  align-content: space-between; }
+/* Rows take only the room their cards need; the battlefield keeps lands at
+   the player's edge and creatures toward the middle bar. */
+body.in-game .bf-row { flex-wrap: wrap; gap: 0.35em; align-items: flex-start;
+  min-height: 0; }
+body.in-game .opponent .bf-row.creatures { align-items: flex-end; }
+
+/* Your hand: one fanned row along the bottom; it squeezes to fit and a card
+   lifts out when you point at it. */
+body.in-game .you .hand { flex: none; display: flex; flex-wrap: nowrap;
+  justify-content: center; padding: 0.3em 0.4em 0.1em; background: transparent;
+  border: none; overflow: visible; container-type: inline-size;
+  --card-h: var(--hand-card-h); --card-w: calc(var(--hand-card-h) * 0.716); }
+body.in-game .you .hand .card { transition: transform 0.12s ease-out;
+  margin-left: min(calc(var(--card-w) * -0.08),
+                   calc((100cqw - var(--card-w) * var(--hand-n, 1))
+                        / max(var(--hand-n, 1) - 1, 1)));
+  box-shadow: -3px 2px 8px rgba(0,0,0,0.6); }
+body.in-game .you .hand .card:first-child { margin-left: 0; }
+body.in-game .you .hand .card.actionable { transform: translateY(-7%); }
+body.in-game .you .hand .card:hover { transform: translateY(-16%); z-index: 5; }
+
+/* The opponent's hand: a small row of card backs above their battlefield. */
+body.in-game .opponent .hand { flex: none; display: flex; flex-wrap: nowrap;
+  justify-content: center; padding: 0.1em; background: transparent; border: none;
+  --card-h: var(--opp-hand-card-h); --card-w: calc(var(--opp-hand-card-h) * 0.716); }
+body.in-game .opponent .hand .card + .card { margin-left: calc(var(--card-w) * -0.45); }
+
+/* The info box: name, big life total, zone counts as rows, mana pool. */
+body.in-game .side-panel { gap: 0.25em; padding: 0.35em; font-size: 0.9em;
+  background: linear-gradient(180deg, #1f2638 0%, #161b28 100%);
+  border: 1px solid #2f3a55; border-radius: 6px; align-self: start; }
+body.in-game .player-row.you .side-panel { align-self: end; }
+body.in-game .side-panel .pname { font-size: 1.05em; }
+body.in-game .life-label { display: none; }
+body.in-game .life { font-size: 2.7em; padding: 0; }
+body.in-game .zones { grid-template-columns: 1fr; gap: 0.15em; font-size: 0.85em; }
+body.in-game .zone-box { display: flex; justify-content: space-between;
+  align-items: baseline; padding: 0.15em 0.4em; text-align: left; }
+body.in-game .zone-box .zlabel { font-size: 0.78em; letter-spacing: 0.02em;
+  text-transform: none; }
+body.in-game .zone-box .zcount { font-size: 1em; }
+body.in-game .mana-pool { padding: 0.2em 0.3em; background: rgba(0,0,0,0.35);
+  border-radius: 4px; }
+body.in-game .mana-coin { width: 1.7em; height: 1.7em; }
+
+/* The middle bar: the phases, and the prompt with its buttons (MTGO's
+   OK / Done box). */
+body.in-game .middle-row { flex: none; align-items: center; justify-content: space-between;
+  gap: 0.3em 0.6em; padding: 0.1em 0.2em; flex-wrap: wrap; }
+/* The phases keep their width; the prompt box takes the rest of the bar,
+   and drops to its own line when the bar is too narrow for both. */
+body.in-game .middle-row .phase-tracker { flex: 0 0 auto; overflow: visible; }
+body.in-game .middle-row .phase-list { justify-content: flex-start; font-size: 0.72em; }
+body.in-game .middle-row .phase-step { padding: 0.25em 0.45em; }
+body.in-game .middle-row .decision-panel { flex: 1 1 320px; max-width: none;
+  min-height: 0; padding: 0.3em 0.6em; border: 1px solid #3d4f78;
+  border-radius: 6px; background: rgba(20, 26, 40, 0.95);
+  box-shadow: 0 2px 10px rgba(0,0,0,0.5); }
+body.in-game .middle-row .decision-body { flex-direction: row; align-items: center;
+  gap: 0.6em; flex-wrap: wrap; }
+body.in-game .middle-row .decision-prompt { color: var(--ink); font-size: 0.85em;
+  max-width: 28em; }
+body.in-game .middle-row .decision-options { display: flex; gap: 0.35em;
+  flex-wrap: wrap; align-items: center; }
+body.in-game .middle-row .action-btn-pass { margin-left: 0; }
+
+@media (max-width: 640px) {
+  body.in-game { height: auto; overflow: visible; grid-template-columns: minmax(0, 1fr);
+    grid-template-rows: auto auto auto; padding-bottom: 0;
+    --bf-card-h: 84px; --hand-card-h: 110px; --opp-hand-card-h: 44px; }
+  body.in-game .board { grid-row: 2; overflow: visible; }
+  body.in-game .right-col { grid-row: 3; grid-column: 1; }
+  body.in-game .top-bar { flex-wrap: wrap; }
+  /* The page scrolls on a phone: each area takes the height it needs. */
+  body.in-game .player-row { flex: none; min-height: auto;
+    grid-template-columns: 96px minmax(0, 1fr); }
+  body.in-game .player-row.you { flex-grow: 0; }
+  body.in-game .battlefield { flex: none; overflow: visible; min-height: 3em; }
+  body.in-game .middle-row .phase-tracker { flex: 1 1 100%; overflow-x: auto; }
+  body.in-game .middle-row .decision-panel { flex-basis: 100%; }
+  body.in-game .life { font-size: 1.9em; }
+}

@@ -75,6 +75,20 @@ class PlayLand(Action):
 
 
 @dataclass(frozen=True)
+class TapLandForMana(Action):
+    """Tap the untapped land ``land_id`` and add ``mana`` (one letter per
+    mana, e.g. ``"U"`` or Izzet Boilerworks' ``"UR"``) to its controller's
+    mana pool. A mana ability: it doesn't use the stack (CR 605.3b).
+
+    Offered only to a player whose agent sets ``manual_mana`` (the
+    website's people; ``manual_mana_actions``). Every bot pays costs by
+    automatic tapping (``auto_tap_for_cost``) and never sees this action,
+    so search branching and the policy codec are unchanged."""
+    land_id: int
+    mana: str
+
+
+@dataclass(frozen=True)
 class CastSpell(Action):
     card_id: int
     # If True, cast from hand for the card's warp alt-cost (and trigger an
@@ -1613,6 +1627,9 @@ def max_distinct_colors(color_sources: list) -> int:
 def apply_action(state: GameState, player_id: int, action: Action) -> None:
     if isinstance(action, PassPriority):
         return
+    if isinstance(action, TapLandForMana):
+        _tap_land_for_mana(state, player_id, action)
+        return
     if isinstance(action, PlayLand):
         _play_land(state, player_id, action.card_id)
         return
@@ -1663,6 +1680,97 @@ def apply_action(state: GameState, player_id: int, action: Action) -> None:
         _turn_face_up(state, player_id, action.card_id)
         return
     raise ValueError(f"unknown action: {action!r}")
+
+
+def _plain_tap_mana(state: GameState, land: GameObject) -> "str | None":
+    """The mana of ``land``'s "{T}: Add <fixed mana>." ability when it adds
+    more than one mana (Izzet Boilerworks' ``{U}{R}``), as long as the
+    land's effective colors are still that ability's colors (no type
+    change has replaced its rules text). ``None`` otherwise."""
+    from mtg_bot.effects.base import ActivationCost
+    from mtg_bot.effects.generic.mana import AddManaToPool
+    from mtg_bot.game import effective_activated_abilities
+
+    plain = ActivationCost(tap_self=True)
+    for ability in effective_activated_abilities(state, land):
+        effect = ability.effect
+        if (
+            not ability.is_mana_ability or ability.cost != plain
+            or not isinstance(effect, AddManaToPool)
+            or effect.spend_restriction is not None
+        ):
+            continue
+        mana = "".join(color * n for color, n in effect.produces)
+        if len(mana) > 1 and set(mana) == set(effective_land_produces(state, land)):
+            return mana
+    return None
+
+
+def manual_mana_actions(
+    state: GameState, player_id: int, legal: "list[Action] | None" = None,
+) -> list["TapLandForMana"]:
+    """The ``TapLandForMana`` actions of ``player_id``: one per color each
+    untapped land of theirs that automatic payment could tap makes, or the
+    land's whole "{T}: Add {U}{R}." output. A land whose own mana ability
+    is already in ``legal`` (an ``ActivateAbility`` in a sorcery window)
+    gets no duplicate of that output."""
+    activations = {
+        a.source_id for a in (legal or ()) if isinstance(a, ActivateAbility)
+    }
+    out: list[TapLandForMana] = []
+    for land in _untapped_lands(state, player_id):
+        mana = _plain_tap_mana(state, land)
+        if mana is not None:
+            if land.id not in activations:
+                out.append(TapLandForMana(land.id, mana))
+            continue
+        for color in sorted(effective_land_produces(state, land)):
+            out.append(TapLandForMana(land.id, color))
+    return out
+
+
+def _tap_land_for_mana(
+    state: GameState, player_id: int, action: "TapLandForMana",
+) -> None:
+    from mtg_bot.game import ManaCoin
+    from mtg_bot.turn import tap_permanent
+
+    if action not in manual_mana_actions(state, player_id):
+        raise ValueError(f"illegal mana tap: {action!r}")
+    land = next(o for o in state.battlefield if o.id == action.land_id)
+    p = state.player_by_id(player_id)
+    life_cost = _land_tap_life_cost(state, land)
+    tap_permanent(state, land)
+    p.mana_pool.extend(ManaCoin(color=c) for c in action.mana)
+    state.log.append(
+        f"P{player_id} taps {land.printing.name} for "
+        f"{''.join('{' + c + '}' for c in action.mana)}"
+    )
+    if land.printing.tapped_for_mana_triggers:
+        from mtg_bot.effects.generic.roto_mana import push_tapped_for_mana_triggers
+
+        push_tapped_for_mana_triggers(state, player_id, land)
+    if life_cost:
+        p.life -= life_cost
+        state.log.append(
+            f"P{player_id} pays {life_cost} life for "
+            f"{land.printing.name}'s mana (life: {p.life})"
+        )
+
+
+def empty_manual_mana_pools(state: GameState) -> None:
+    """CR 500.4: mana empties from pools between steps and phases. The
+    engine otherwise keeps unspent mana until cleanup (a documented
+    simplification); a player who taps lands by hand (``manual_mana``)
+    gets the real rule, so mana floated in one step can't be spent in a
+    later one."""
+    for p in state.players:
+        if p.mana_pool and getattr(p.agent, "manual_mana", False):
+            state.log.append(
+                f"P{p.id}'s unspent mana empties "
+                f"({''.join('{' + c.color + '}' for c in p.mana_pool)})"
+            )
+            p.mana_pool.clear()
 
 
 def _turn_face_up(state: GameState, player_id: int, card_id: int) -> None:

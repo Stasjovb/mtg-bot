@@ -18,6 +18,7 @@ Public surface used by ui.py:
 from __future__ import annotations
 
 import random
+import re
 import secrets
 import threading
 from dataclasses import dataclass, field
@@ -32,11 +33,17 @@ from mtg_bot.actions import (
     CastSpell,
     PassPriority,
     PlayLand,
+    TapLandForMana,
 )
 from mtg_bot.agents import Agent
 from mtg_bot.fish_bot import FishBotAgent
 from mtg_bot.formats import STANDARD, GameFormat
-from mtg_bot.game import GameState, effective_activated_abilities
+from mtg_bot.game import (
+    GameState,
+    effective_activated_abilities,
+    effective_card_types,
+    effective_subtypes,
+)
 from mtg_bot.game_records import GameRecorder
 from mtg_bot.round_numbers import round_of
 
@@ -81,6 +88,43 @@ def _card_opt(state: GameState, obj_id: int, n2id: dict) -> dict:
     return {"id": obj_id, "name": name, "scryfall_id": n2id.get(name)}
 
 
+# A land-type change choice ("Island -> Swamp", Vision Charm's second mode):
+# every option names a land type and the basic land type it becomes.
+_LAND_TYPE_CHANGE = re.compile(
+    r"^([A-Z][A-Za-z' -]*?) -> (Plains|Island|Swamp|Mountain|Forest)$"
+)
+
+
+def land_type_change_options(
+    state: GameState, player_id: int, descriptions: list[str],
+) -> Optional[list[dict]]:
+    """The options of a land-type change choice, one per description, with
+    how many lands on the battlefield have the first type (``lands``) and
+    how many of those are ``player_id``'s (``your_lands``). ``None`` when a
+    description is not of that shape."""
+    pairs = []
+    for idx, text in enumerate(descriptions):
+        m = _LAND_TYPE_CHANGE.match(text) if isinstance(text, str) else None
+        if m is None:
+            return None
+        pairs.append({"idx": idx, "from": m.group(1), "to": m.group(2)})
+    if not pairs:
+        return None
+    total: dict[str, int] = {}
+    yours: dict[str, int] = {}
+    for obj in state.battlefield:
+        if "Land" not in effective_card_types(state, obj):
+            continue
+        for sub in set(effective_subtypes(state, obj)):
+            total[sub] = total.get(sub, 0) + 1
+            if obj.controller_id == player_id:
+                yours[sub] = yours.get(sub, 0) + 1
+    for pair in pairs:
+        pair["lands"] = total.get(pair["from"], 0)
+        pair["your_lands"] = yours.get(pair["from"], 0)
+    return pairs
+
+
 def _bf_opt(state: GameState, obj_id: int, n2id: dict) -> dict:
     for obj in state.battlefield:
         if obj.id == obj_id:
@@ -92,6 +136,18 @@ def _bf_opt(state: GameState, obj_id: int, n2id: dict) -> dict:
 def _serialize_action(state: GameState, action: Action, n2id: dict) -> dict:
     if isinstance(action, PassPriority):
         return {"type": "pass", "label": "Pass priority"}
+
+    if isinstance(action, TapLandForMana):
+        obj = _find_obj(state, action.land_id)
+        name = obj.printing.name if obj else f"Land #{action.land_id}"
+        mana = "".join("{" + c + "}" for c in action.mana)
+        return {
+            "type": "tap_mana",
+            "label": f"Tap {name} for {mana}",
+            "land_id": action.land_id,
+            "mana": action.mana,
+            "name": name,
+        }
 
     if isinstance(action, PlayLand):
         obj = _find_obj(state, action.card_id)
@@ -171,6 +227,9 @@ class InteractiveAgent(Agent):
     """Blocks on every decision method and waits for a browser response."""
 
     name = "human"
+    # The person taps lands for mana themselves (``TapLandForMana``) and
+    # their unspent mana empties between steps, as on MTGO.
+    manual_mana = True
 
     def __init__(self, n2id: dict[str, str], state_callback=None):
         """``state_callback`` (optional) is invoked with the live ``GameState``
@@ -187,6 +246,10 @@ class InteractiveAgent(Agent):
         # Numbers each decision (``pending["seq"]``) so a late answer to
         # an earlier one can be told apart (``submit_response``).
         self._seq = 0
+        # (card id, name, turn, step) of the spell this player chose to cast
+        # last, so a mode prompt while it is being cast can name it (the
+        # card has left its zone by then).
+        self._casting: Optional[tuple] = None
         self.timed_out = False
         # Called with (pending, response) for each answer that is accepted,
         # before the game goes on (the game recorder uses it).
@@ -255,11 +318,19 @@ class InteractiveAgent(Agent):
             {"idx": i, **_serialize_action(state, a, self._n2id)}
             for i, a in enumerate(legal)
         ]
+        self._casting = None
         resp = self._ask(state, {"type": "choose_action", "options": options})
         idx = int(resp["idx"])
         if not 0 <= idx < len(legal):
             raise ValueError(f"choose_action idx {idx} out of range 0..{len(legal)-1}")
-        return legal[idx]
+        action = legal[idx]
+        if isinstance(action, CastSpell):
+            obj = _find_obj(state, action.card_id)
+            if obj is not None:
+                self._casting = (
+                    action.card_id, obj.printing.name, state.turn_number, state.step,
+                )
+        return action
 
     def declare_attackers(self, state, player_id, eligible):
         options = [
@@ -348,9 +419,35 @@ class InteractiveAgent(Agent):
         })
         return int(resp["id"])
 
+    def _mode_source(self, state) -> Optional[dict]:
+        """The card a mode prompt is for: the resolving ability's source or
+        the resolving spell, else the spell this player is casting. ``None`` when
+        neither is known."""
+        src = getattr(state, "resolving_source", None)
+        if src is None:
+            src = getattr(state, "resolving_spell", None)
+        if src is not None:
+            name = getattr(getattr(src, "printing", None), "name", None)
+            if not isinstance(name, str):
+                return None
+            return {"id": src.id, "name": name,
+                    "scryfall_id": self._n2id.get(name), "when": "resolve"}
+        if self._casting is None:
+            return None
+        card_id, name, turn, step = self._casting
+        if (turn, step) != (state.turn_number, state.step):
+            return None
+        return {"id": card_id, "name": name,
+                "scryfall_id": self._n2id.get(name), "when": "cast"}
+
     def choose_mode(self, state, player_id, mode_descriptions):
         modes = [{"idx": i, "description": d} for i, d in enumerate(mode_descriptions)]
-        resp = self._ask(state, {"type": "choose_mode", "modes": modes})
+        pending = {"type": "choose_mode", "modes": modes,
+                   "source": self._mode_source(state)}
+        changes = land_type_change_options(state, player_id, list(mode_descriptions))
+        if changes is not None:
+            pending["land_type_change"] = changes
+        resp = self._ask(state, pending)
         idx = int(resp["idx"])
         if not 0 <= idx < len(mode_descriptions):
             raise ValueError(f"choose_mode idx {idx} out of range")
@@ -358,7 +455,8 @@ class InteractiveAgent(Agent):
 
     def choose_modes(self, state, player_id, mode_descriptions):
         modes = [{"idx": i, "description": d} for i, d in enumerate(mode_descriptions)]
-        resp = self._ask(state, {"type": "choose_modes", "modes": modes})
+        resp = self._ask(state, {"type": "choose_modes", "modes": modes,
+                                 "source": self._mode_source(state)})
         indices = [int(i) for i in resp.get("indices", [0])]
         if not indices:
             indices = [0]

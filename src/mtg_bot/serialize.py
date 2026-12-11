@@ -14,6 +14,7 @@ from mtg_bot.game import (
     GameState,
     effective_keywords,
     effective_power,
+    effective_subtypes,
     effective_toughness,
     is_creature_now,
     is_stationed,
@@ -51,6 +52,20 @@ def _attacking_defender(state: GameState, obj: GameObject) -> dict[str, Any] | N
     return None
 
 
+_BASIC_LAND_TYPES = ("Plains", "Island", "Swamp", "Mountain", "Forest")
+
+
+def _land_types_now(state: GameState, obj: GameObject) -> list[str] | None:
+    """A land's basic land types right now when an effect has changed them
+    (Vision Charm turning Islands into Swamps), else ``None``: the card's
+    image no longer tells what it is."""
+    if not obj.printing.is_land:
+        return None
+    now = [s for s in effective_subtypes(state, obj) if s in _BASIC_LAND_TYPES]
+    printed = [s for s in obj.printing.subtypes if s in _BASIC_LAND_TYPES]
+    return now if set(now) != set(printed) else None
+
+
 def serialize_permanent(state: GameState, obj: GameObject) -> dict[str, Any]:
     p = obj.printing
     return {
@@ -65,6 +80,7 @@ def serialize_permanent(state: GameState, obj: GameObject) -> dict[str, Any]:
         "is_creature": p.is_creature,
         "is_creature_now": is_creature_now(obj),
         "is_land": p.is_land,
+        "land_types_now": _land_types_now(state, obj),
         "is_token": p.is_token,
         "is_spacecraft": p.is_spacecraft,
         "is_planeswalker": p.loyalty is not None,
