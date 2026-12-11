@@ -291,6 +291,8 @@ at current model strength + EoE-only pool. See
 
 **Mitigation**: none currently — this is a wholesale "feature not implemented" situation, not a workaround.
 
+**Update (2026-12-11, website play only)**: a person playing on the website can tap lands for mana by hand. `actions.TapLandForMana(land_id, mana)` is offered by `legal.legal_actions` only to a player whose agent sets `manual_mana` (`InteractiveAgent`; every bot and search agent leaves it False, so their action lists, the search branching and the policy codec are unchanged — `encode` has no slot for it and `legal_action_mask` skips it). It is appended after every other action so a recorded game's answer indices keep their meaning. For such a player only, unspent mana empties as each step starts (`actions.empty_manual_mana_pools`, called from `simulate.run_step`; CR 500.4); everyone else keeps the hold-until-cleanup model. Shortcuts that remain: one mana per tap from the land's effective colors (a plain "{T}: Add {U}{R}." land — Izzet Boilerworks — taps for its whole output); a land's other mana abilities (Svyelunite Temple's sacrifice for {U}{U}) stay sorcery-window `ActivateAbility`s (cube-lands shortcut #1); the Nissa / High Tide extra-mana grants are not applied to a hand tap (none is in the Forgetful Fish list). The search adapters' own step machinery (`_enter_step`) never empties pools, which is fine because no search seat is a hand-tapper.
+
 **Fix scope**: substantial.
 - Add `TapLandForMana` and `ActivateManaAbility` action classes (no stack — mana abilities don't go on the stack per CR 605)
 - Track `mana_pool` already exists on Player; just need pool-add semantics + emptying at end of phase/step (CR 106.4)

@@ -847,13 +847,22 @@ def legal_actions(state: GameState, player_id: int) -> list[Action]:
     """Return all legal actions for ``player_id`` right now (see
     ``_legal_actions_core``), plus casts of a card as one of its other
     faces -- a split card's halves, a modal DFC's castable back face
-    (``mtg_bot.layouts.castable_faces``)."""
+    (``mtg_bot.layouts.castable_faces``) -- and, for a player whose agent
+    sets ``manual_mana``, the ``TapLandForMana`` actions."""
     actions = _legal_actions_core(state, player_id)
     if len(actions) == 1 and not _has_priority(state, player_id):
         return actions
     from mtg_bot.layouts import face_cast_actions
 
-    return face_cast_actions(state, player_id, actions, _legal_actions_core)
+    actions = face_cast_actions(state, player_id, actions, _legal_actions_core)
+    # A person on the website taps lands for mana by hand (CR 605.3a: at
+    # any priority). Appended last so every other action keeps its index.
+    agent = state.player_by_id(player_id).agent
+    if getattr(agent, "manual_mana", False) and not state.turn_ending:
+        from mtg_bot.actions import manual_mana_actions
+
+        actions = actions + manual_mana_actions(state, player_id, actions)
+    return actions
 
 
 def _legal_actions_core(state: GameState, player_id: int) -> list[Action]:

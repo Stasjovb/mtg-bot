@@ -13,6 +13,7 @@ from mtg_bot.actions import (
     DeclareBlockers,
     PassPriority,
     apply_action,
+    empty_manual_mana_pools,
     resolve_top_of_stack,
 )
 from mtg_bot.agents import Agent, RandomAgent
@@ -462,6 +463,7 @@ def run_step(
     """Run one step of a turn. ``priority_on_snapshot`` (if provided) is
     forwarded to the priority loop for fine-grained mid-stack snapshots."""
     state.step = step
+    empty_manual_mana_pools(state)
 
     if step == Step.UNTAP:
         run_untap_step(state)

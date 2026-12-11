@@ -16,6 +16,10 @@ class Agent:
     """An entity that decides what a player does at each decision point."""
 
     name: str = "agent"
+    # True: ``legal_actions`` also offers ``TapLandForMana`` (tap a land for
+    # mana by hand) and unspent mana empties between steps
+    # (``actions.empty_manual_mana_pools``). The website's people only.
+    manual_mana: bool = False
 
     def choose_action(
         self, state: "GameState", player_id: int, legal: list[Action]
