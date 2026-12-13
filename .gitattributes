@@ -3,3 +3,5 @@
 Dockerfile text eol=lf
 .dockerignore text eol=lf
 requirements-web.txt text eol=lf
+# Shell hooks run under sh, also on Windows: keep LF line endings.
+hooks/post-commit text eol=lf
