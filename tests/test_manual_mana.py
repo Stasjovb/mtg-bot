@@ -196,3 +196,83 @@ def test_the_policy_codec_skips_the_taps():
     with_taps = legal_action_mask(state, 0)
     state.players[0].agent = ScriptedAgent()
     assert (legal_action_mask(state, 0) == with_taps).all()
+
+
+# ---- backlog item 7: High Tide on a hand tap; mana abilities at any priority
+
+
+def _temple_sacrifice(state, temple):
+    from mtg_bot.game import effective_activated_abilities
+
+    abilities = effective_activated_abilities(state, temple)
+    idx = next(i for i, a in enumerate(abilities) if a.is_mana_ability)
+    return ActivateAbility(temple.id, idx)
+
+
+def test_high_tide_adds_its_extra_blue_to_a_hand_tapped_island():
+    from mtg_bot.actions import resolve_top_of_stack
+    from tests._roto_helpers import printing as roto_printing
+
+    state = _state()
+    islands = lands(state, 0, "Island", 2)
+    tide = place(state, 0, roto_printing("High Tide"), Zone.HAND)
+    apply_action(state, 0, CastSpell(tide.id))  # pays with one Island
+    resolve_top_of_stack(state)
+    untapped = next(i for i in islands if not i.tapped)
+    state.players[0].mana_pool.clear()
+    apply_action(state, 0, TapLandForMana(untapped.id, "U"))
+    assert [c.color for c in state.players[0].mana_pool] == ["U", "U"]
+    assert state.log[-1] == "P0 taps Island for {U}{U} (extra mana)"
+
+
+def test_a_hand_tap_without_a_grant_adds_only_the_lands_mana():
+    state = _state()
+    island = lands(state, 0, "Island", 1)[0]
+    apply_action(state, 0, TapLandForMana(island.id, "U"))
+    assert [c.color for c in state.players[0].mana_pool] == ["U"]
+
+
+def test_svyelunite_temple_sacrifices_for_mana_at_instant_speed():
+    state = _state(step=Step.UPKEEP)
+    temple = place(state, 0, "Svyelunite Temple")
+    sac = _temple_sacrifice(state, temple)
+    legal = legal_actions(state, 0)
+    assert sac in legal
+    # After every other action, before the plain taps.
+    taps = [i for i, a in enumerate(legal) if isinstance(a, TapLandForMana)]
+    assert legal.index(sac) < min(taps)
+    assert all(not isinstance(a, ActivateAbility) for a in legal[: legal.index(sac)])
+    apply_action(state, 0, sac)
+    assert [c.color for c in state.players[0].mana_pool] == ["U", "U"]
+    assert temple not in state.battlefield
+
+
+def test_a_mana_ability_in_a_sorcery_window_is_not_offered_twice():
+    state = _state()
+    temple = place(state, 0, "Svyelunite Temple")
+    legal = legal_actions(state, 0)
+    assert legal.count(_temple_sacrifice(state, temple)) == 1
+
+
+def test_a_bot_still_gets_mana_abilities_in_sorcery_windows_only():
+    state = make_state(step=Step.UPKEEP, agent0=ScriptedAgent(), agent1=ScriptedAgent())
+    state.priority_player_idx = 0
+    temple = place(state, 0, "Svyelunite Temple")
+    assert _temple_sacrifice(state, temple) not in legal_actions(state, 0)
+
+
+def test_no_mana_abilities_without_priority():
+    from mtg_bot.legal import _manual_mana_ability_activations
+
+    state = _state(step=Step.UPKEEP)
+    place(state, 0, "Svyelunite Temple")
+    state.priority_player_idx = 1
+    assert _manual_mana_ability_activations(state, 0, []) == []
+
+
+def test_the_page_marks_a_mana_ability():
+    state = _state(step=Step.UPKEEP)
+    temple = place(state, 0, "Svyelunite Temple")
+    opt = _serialize_action(state, _temple_sacrifice(state, temple), {})
+    assert opt["type"] == "activate" and opt["mana_ability"] is True
+    assert _serialize_action(state, ActivateAbility(999, 0), {})["mana_ability"] is False

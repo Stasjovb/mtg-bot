@@ -861,8 +861,49 @@ def legal_actions(state: GameState, player_id: int) -> list[Action]:
     if getattr(agent, "manual_mana", False) and not state.turn_ending:
         from mtg_bot.actions import manual_mana_actions
 
+        actions = actions + _manual_mana_ability_activations(
+            state, player_id, actions,
+        )
         actions = actions + manual_mana_actions(state, player_id, actions)
     return actions
+
+
+def _manual_mana_ability_activations(
+    state: GameState, player_id: int, actions: list[Action],
+) -> list[Action]:
+    """For a player who taps for mana by hand: their explicit mana
+    abilities (Svyelunite Temple's "{T}, Sacrifice: Add {U}{U}") at any
+    priority, not only in a sorcery window (CR 605.3a). Bots keep the
+    sorcery-window shortcut (cube-lands #1 in ``SEARCH_LIMITATIONS.md``).
+    A land's plain "{T}: Add ..." ability is left out: its
+    ``TapLandForMana`` already offers that mana. Returns the activations
+    not already in ``actions``."""
+    if not _has_priority(state, player_id):
+        return []
+    from mtg_bot.effects.base import ActivationCost
+    from mtg_bot.effects.generic.mana import AddManaToPool
+    from mtg_bot.game import effective_activated_abilities
+
+    plain_tap = ActivationCost(tap_self=True)
+    have = {a for a in actions if isinstance(a, ActivateAbility)}
+    out: list[Action] = []
+    for a in battlefield_ability_activations(
+        state, player_id, sorcery_timing=True,
+    ):
+        if not isinstance(a, ActivateAbility) or a in have:
+            continue
+        obj = next(o for o in state.battlefield if o.id == a.source_id)
+        ability = effective_activated_abilities(state, obj)[a.ability_index]
+        if not ability.is_mana_ability:
+            continue
+        if (
+            obj.printing.is_land and ability.cost == plain_tap
+            and isinstance(ability.effect, AddManaToPool)
+            and ability.effect.spend_restriction is None
+        ):
+            continue
+        out.append(a)
+    return out
 
 
 def _legal_actions_core(state: GameState, player_id: int) -> list[Action]:

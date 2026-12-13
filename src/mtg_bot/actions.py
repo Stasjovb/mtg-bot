@@ -1740,11 +1740,23 @@ def _tap_land_for_mana(
     land = next(o for o in state.battlefield if o.id == action.land_id)
     p = state.player_by_id(player_id)
     life_cost = _land_tap_life_cost(state, land)
+    # "Whenever a player taps an Island for mana, add an additional {U}"
+    # (High Tide, Nissa-style statics, Utopia Sprawl): the grants that
+    # match this land, read before it is tapped.
+    from mtg_bot.game import effective_subtypes
+
+    subtypes = set(effective_subtypes(state, land))
+    bonus = [
+        color for s, color in extra_mana_grants_for_tapped_lands(state, player_id)
+        if s in subtypes or s == land.id
+    ]
     tap_permanent(state, land)
-    p.mana_pool.extend(ManaCoin(color=c) for c in action.mana)
+    mana = tuple(action.mana) + tuple(bonus)
+    p.mana_pool.extend(ManaCoin(color=c) for c in mana)
     state.log.append(
         f"P{player_id} taps {land.printing.name} for "
-        f"{''.join('{' + c + '}' for c in action.mana)}"
+        f"{''.join('{' + c + '}' for c in mana)}"
+        + (" (extra mana)" if bonus else "")
     )
     if land.printing.tapped_for_mana_triggers:
         from mtg_bot.effects.generic.roto_mana import push_tapped_for_mana_triggers

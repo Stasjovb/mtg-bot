@@ -86,6 +86,45 @@ describe('tapping a land for mana', () => {
     expect(items).toEqual(['Tap Island for {U}', 'Island: something']);
   });
 
+  // Svyelunite Temple: "{T}, Sacrifice: Add {U}{U}" is a mana ability the
+  // server offers at any priority (backlog item 7), so like a tap it is
+  // never a reason to stop.
+  const SAC = {
+    idx: 2, type: 'activate', source_id: 5, ability_index: 1,
+    mana_ability: true, label: 'Svyelunite Temple: {T}, Sacrifice: Add {U}{U}',
+  };
+
+  it('a land with a tap and a mana ability keeps the quiet mark and gets a menu', () => {
+    setYield(false);
+    const fetchMock = stubFetch();
+    const land = putLandOnBoard(5);
+    window.renderDecision(pending(5, [PASS, TAP, SAC]));
+    expect(land.classList.contains('mana-tappable')).toBe(true);
+    expect(land.classList.contains('actionable')).toBe(false);
+    land.click();
+    const items = [...document.querySelectorAll('.options-popover-item')];
+    expect(items.map(b => b.textContent)).toEqual([TAP.label, SAC.label]);
+    items[1].click();
+    expect(sent(fetchMock).response).toEqual({ idx: 2 });
+  });
+
+  it('a Pass with only taps and mana abilities beside it is yielded', () => {
+    setYield(true);
+    const fetchMock = stubFetch();
+    putLandOnBoard(5);
+    window.renderDecision(pending(6, [PASS, TAP, SAC]));
+    expect(sent(fetchMock).response).toEqual({ idx: 0 });
+  });
+
+  it('an activation that is not a mana ability is still a real choice', () => {
+    setYield(true);
+    const fetchMock = stubFetch();
+    putLandOnBoard(5);
+    const other = { ...SAC, mana_ability: false, label: 'Temple: something' };
+    window.renderDecision(pending(7, [PASS, TAP, other]));
+    expect(fetchMock).not.toHaveBeenCalled();
+  });
+
   it('a Pass with only land taps beside it is yielded like a lone Pass', () => {
     setYield(true);
     const fetchMock = stubFetch();
