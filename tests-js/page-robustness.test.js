@@ -2,7 +2,7 @@
 // restarted after an update) must still run the rest of app.js: the tab
 // handlers are attached after the optional menu code.
 
-import './setup.js';
+import { evalAppJs } from './setup.js';
 import fs from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
@@ -20,7 +20,7 @@ function loadPage(html) {
   globalThis.fetch = vi.fn().mockResolvedValue({
     ok: true, status: 200, json: async () => ({}), text: async () => '',
   });
-  (0, eval)(APP_JS);
+  evalAppJs(APP_JS);
 }
 
 describe('a page without the phase menu', () => {
@@ -33,6 +33,22 @@ describe('a page without the phase menu', () => {
     document.getElementById('tab-play').click();
     expect(document.getElementById('iplay-form').classList.contains('hidden')).toBe(false);
     expect(document.getElementById('play-form').classList.contains('hidden')).toBe(true);
+  });
+
+  it('runs no handler from an earlier load (no uncaught errors)', () => {
+    // setup.js loaded the full page (with the menu) before this test; its
+    // document click / Escape handlers must not survive into this page.
+    loadPage(OLD_PAGE);
+    const errors = [];
+    const onError = (ev) => errors.push(ev.message);
+    window.addEventListener('error', onError);
+    try {
+      document.getElementById('tab-play').click();
+      document.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape' }));
+    } finally {
+      window.removeEventListener('error', onError);
+    }
+    expect(errors).toEqual([]);
   });
 
   it('still lets a phase be stopped', () => {
