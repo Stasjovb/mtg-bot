@@ -120,13 +120,8 @@ factored shape). It:
 
 from __future__ import annotations
 
-import pathlib
-import sys
 
 # Mirror the sibling probe modules' path bootstrap.
-_TESTS_DIR = pathlib.Path(__file__).resolve().parent
-if str(_TESTS_DIR) not in sys.path:
-    sys.path.insert(0, str(_TESTS_DIR))
 
 
 # Rust phase constants (state_ops_steps.rs:104/106).

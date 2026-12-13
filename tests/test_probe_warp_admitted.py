@@ -97,9 +97,6 @@ _SCRIPTS_DIR = pathlib.Path(__file__).resolve().parents[1] / "scripts"
 if str(_SCRIPTS_DIR) not in sys.path:
     sys.path.insert(0, str(_SCRIPTS_DIR))
 
-_TESTS_DIR = pathlib.Path(__file__).resolve().parent
-if str(_TESTS_DIR) not in sys.path:
-    sys.path.insert(0, str(_TESTS_DIR))
 
 
 # The five warp-admitted creatures, each paired with a real 17lands
@@ -333,7 +330,7 @@ def _make_adv(card_name, py, rs):
     from mtg_bot.parity.cross_engine import (
         advance_phase_python, compare_fields,
     )
-    from test_trajectory_parity import _step_views
+    from tests.test_trajectory_parity import _step_views
 
     def adv(n):
         for _ in range(n):
@@ -400,7 +397,7 @@ def _ramp_to_main_with_mana(card_name, py, rs, adv, color, need):
         )
     # Land into a clean p0 PRECOMBAT_MAIN with the land drop available.
     for _ in range(60):
-        from test_trajectory_parity import _step_views
+        from tests.test_trajectory_parity import _step_views
         pv, _rv = _step_views(py, rs)
         if (py.active_player_idx == p0
                 and pv["step"] == "PRECOMBAT_MAIN"
@@ -598,7 +595,7 @@ def test_warp_admitted_full_warp_lifecycle_real_deck_byte_equal(
     # (4) A later p0 main — recast from exile at NORMAL cost,
     # FULL compare_fields byte-equal.
     for _ in range(200):
-        from test_trajectory_parity import _step_views
+        from tests.test_trajectory_parity import _step_views
         pv, _rv = _step_views(py, rs)
         if (py.active_player_idx == ai
                 and pv["step"] == "PRECOMBAT_MAIN"

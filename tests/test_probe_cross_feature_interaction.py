@@ -148,9 +148,6 @@ _SCRIPTS_DIR = pathlib.Path(__file__).resolve().parents[1] / "scripts"
 if str(_SCRIPTS_DIR) not in sys.path:
     sys.path.insert(0, str(_SCRIPTS_DIR))
 
-_TESTS_DIR = pathlib.Path(__file__).resolve().parent
-if str(_TESTS_DIR) not in sys.path:
-    sys.path.insert(0, str(_TESTS_DIR))
 
 
 # ---------------------------------------------------------------------------
@@ -551,7 +548,7 @@ def _make_adv(label, py, rs):
     from mtg_bot.parity.cross_engine import (
         advance_phase_python, compare_fields,
     )
-    from test_trajectory_parity import _step_views
+    from tests.test_trajectory_parity import _step_views
 
     def adv(n):
         for _ in range(n):
@@ -610,7 +607,7 @@ def _warp_then_bridged_spell_setup(
     from mtg_bot.parity.cross_engine import (
         CardDef, DeckSpec, step_both, step_both_drained,
     )
-    from test_trajectory_parity import _step_views
+    from tests.test_trajectory_parity import _step_views
     from tests.parity._picker_shims import _PickFirstLegalTargetAgent
 
     src = get_active_source().get_printings()
@@ -790,7 +787,7 @@ def test_radiant_strike_destroys_warp_creature_before_its_exile_sweep():
     """
     from mtg_bot.parity.cross_engine import compare_fields, step_both, step_both_drained
     from mtg_bot.legal import legal_actions
-    from test_trajectory_parity import _step_views
+    from tests.test_trajectory_parity import _step_views
 
     py, rs, adv, ai, bygone = _warp_then_bridged_spell_setup(
         warp_card="Bygone Colossus", warp_color="G", warp_str="{3}",
@@ -907,7 +904,7 @@ def test_depressurize_debuffs_surviving_warp_creature_then_sweep_exiles_it():
     warp-exile sweep cross-engine.
     """
     from mtg_bot.parity.cross_engine import compare_fields, step_both, step_both_drained
-    from test_trajectory_parity import _step_views
+    from tests.test_trajectory_parity import _step_views
 
     py, rs, adv, ai, wurm = _warp_then_bridged_spell_setup(
         warp_card="Germinating Wurm", warp_color="G",

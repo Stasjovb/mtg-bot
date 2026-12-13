@@ -76,17 +76,12 @@ contract**. It:
 
 from __future__ import annotations
 
-import pathlib
-import sys
 
 import pytest
 
 # Mirror the sibling probe modules' path bootstrap so ``from
 # test_trajectory_parity import _step_views`` resolves regardless of
 # pytest's rootdir (the helper lives in the tests dir, not a package).
-_TESTS_DIR = pathlib.Path(__file__).resolve().parent
-if str(_TESTS_DIR) not in sys.path:
-    sys.path.insert(0, str(_TESTS_DIR))
 
 
 # The minimal real-EoE card: a clean bridge-simple vanilla-ish
@@ -186,7 +181,7 @@ def _build_zero_mana_main_context(n_lands_in_lib: int):
         advance_phase_python,
         compare_fields,
     )
-    from test_trajectory_parity import _step_views
+    from tests.test_trajectory_parity import _step_views
 
     for _ in range(3):
         advance_phase_python(py)
@@ -380,7 +375,7 @@ def test_cross_engine_legal_set_closed_negative_control_both_emit_when_affordabl
 
     # Seat 6 Forests onto p0's battlefield byte-equal: play one land
     # per p0 turn (CR 305.2) via the single-script-replay contract.
-    from test_trajectory_parity import _step_views
+    from tests.test_trajectory_parity import _step_views
     from mtg_bot.parity.cross_engine import (
         advance_phase_python,
         compare_fields,
