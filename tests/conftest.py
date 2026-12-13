@@ -32,6 +32,32 @@ from mtg_bot.cards.source import (
     get_active_source,
     set_active_source,
 )
+from mtg_bot.parity.trajectory import ProductionDeckPoolMissing
+
+
+def _skip_without_deck_pool(exc: ProductionDeckPoolMissing) -> None:
+    pytest.skip(
+        f"needs the 17lands EoE deck pool (gitignored; regenerate it with "
+        f"scripts/fetch_17lands_data.py): {exc}"
+    )
+
+
+@pytest.hookimpl(wrapper=True)
+def pytest_runtest_setup(item):
+    """Skip, not fail, a test whose fixtures need the missing deck pool."""
+    try:
+        return (yield)
+    except ProductionDeckPoolMissing as exc:
+        _skip_without_deck_pool(exc)
+
+
+@pytest.hookimpl(wrapper=True)
+def pytest_runtest_call(item):
+    """Skip, not fail, a test that needs the missing deck pool."""
+    try:
+        return (yield)
+    except ProductionDeckPoolMissing as exc:
+        _skip_without_deck_pool(exc)
 
 
 @pytest.fixture(scope="session", autouse=True)
