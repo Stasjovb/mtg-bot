@@ -513,6 +513,19 @@ RUST_AHEAD_OF_POOL: set[str] = {
     # exists). Promote to a 1:1 class + remove this entry if the
     # parser ever surfaces it as a static printing trigger.
     "ReturnExiledPermanentToOwnerTapped",
+    # **Parser went generic (bespoke Rust variants kept).** Exorcise and
+    # Consult the Star Charts were first closed with bespoke variants
+    # (8838ca85 / 0bd26711). The oracle parser now builds both cards
+    # from generic primitives -- Exorcise as ``RemoveTargetPermanents``
+    # (exile, artifact-or-enchantment-or-power-4+-creature filter),
+    # Consult the Star Charts as ``IfConditionElse(SpellWasKicked, ...)``
+    # over ``LookAtTopCardsPutIntoHand`` -- so the parsed pool no longer
+    # emits ``ExorciseEffect`` / ``ConsultTheStarChartsEffect``. The
+    # same-named Python classes still exist (``effects/bespoke.py``),
+    # so an override mapping would be wrong. Drop these entries, or
+    # the Rust variants, once nothing routes through them.
+    "ExorciseEffect",
+    "ConsultTheStarCharts",
 }
 
 
