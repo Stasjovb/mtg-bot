@@ -21121,9 +21121,14 @@ def test_spell_card_lever_phase1_negative_pins_decline_set():
     ADMITTED via the 2-slot grammar (Pin #12 — new-code-is-right per
     ``feedback_parity_new_code_is_right.md``)."""
     from mtg_bot.parity import trajectory
-    from mtg_bot.cards.source import get_active_source
+    from mtg_bot.cards.parser.source import OracleParserCardSource
 
-    src = get_active_source().get_printings()
+    # Re-anchored 2026-12-13 over the EoE parity pool (the default pool
+    # grew the cube + roto cards on 2026-09-27 / 10-03; this pin tracks
+    # the EoE lever, like effect_coverage.PARITY_POOL). Exorcise left:
+    # the parser now builds it as a generic RemoveTargetPermanents the
+    # admit gate does not take; Nexus of Fate joined.
+    src = OracleParserCardSource(pool="eoe").get_printings()
 
     def g(name):
         p = src.get(name)
@@ -21615,9 +21620,10 @@ def test_spell_card_lever_phase1_negative_pins_decline_set():
         "Diplomatic Relations", "Divert Disaster",
         "Don't Make a Sound",
         "Drill Too Deep", "Emergency Eject",
-        "Exorcise", "Focus Fire", "Get Out", "Gravkill",
+        "Focus Fire", "Get Out", "Gravkill",
         "Invasive Maneuvers",
-        "Manifest Dread", "Mutinous Massacre", "Orbital Plunge",
+        "Manifest Dread", "Mutinous Massacre", "Nexus of Fate",
+        "Orbital Plunge",
         "Pull Through the Weft",
         "Pyroclasm", "Radiant Strike", "Reroute Systems",
         "Ruinous Rampage", "Scour for Scrap", "Scout for Survivors",

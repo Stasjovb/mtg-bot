@@ -874,6 +874,8 @@ def test_cross_engine_search_library_for_basic_land_tapped_external_rng_matches_
             "mana_cost": {},
             "effects": [],
             "mana_produced": ["G"],
+            # Basic: the search only finds basic lands (CR 205.4a).
+            "supertypes": ["Basic"],
         })
         forest_pids.append(pid)
     state = mtg_bot_engine.make_state(
@@ -941,6 +943,8 @@ def test_cross_engine_search_library_for_basic_land_tapped_shared_rng_walks_clea
                 "mana_cost": {},
                 "effects": [],
                 "mana_produced": ["G"],
+                # Basic: the search only finds basic lands (CR 205.4a).
+                "supertypes": ["Basic"],
             })
             forest_pids.append(pid)
         state = mtg_bot_engine.make_state(
