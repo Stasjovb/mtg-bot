@@ -451,7 +451,7 @@ def test_resolve_add_charge_counter_mana_silent_noop_on_zero_counters(
     assert synthetic_state.get_charge_counters(elevator_id) == 0
     # Pre-resolve mana pool is empty (synthetic state default).
     pool_pre = synthetic_state.get_mana_pool(0)
-    assert pool_pre == {"W": 0, "U": 0, "B": 0, "R": 0, "G": 0, "C": 0}
+    assert pool_pre == {"W": 0, "U": 0, "B": 0, "R": 0, "G": 0, "C": 0, "any": 0}
 
     # Activate AA[1] (the charge-counter mana ability).
     # is_mana_ability=True → bypass-stack semantics: the Rust
@@ -466,7 +466,7 @@ def test_resolve_add_charge_counter_mana_silent_noop_on_zero_counters(
     # Post-resolve: no coins minted (silent no-op on
     # charge_counters=0).
     pool_post = synthetic_state.get_mana_pool(0)
-    assert pool_post == {"W": 0, "U": 0, "B": 0, "R": 0, "G": 0, "C": 0}, (
+    assert pool_post == {"W": 0, "U": 0, "B": 0, "R": 0, "G": 0, "C": 0, "any": 0}, (
         f"AA[1] at charge_counters=0 must silent-no-op (no coins "
         f"minted); got pool={pool_post}"
     )
@@ -497,7 +497,7 @@ def test_resolve_add_charge_counter_mana_mints_w_coins_equal_to_charge_counters(
     assert synthetic_state.get_charge_counters(elevator_id) == 5
 
     pool_pre = synthetic_state.get_mana_pool(0)
-    assert pool_pre == {"W": 0, "U": 0, "B": 0, "R": 0, "G": 0, "C": 0}
+    assert pool_pre == {"W": 0, "U": 0, "B": 0, "R": 0, "G": 0, "C": 0, "any": 0}
 
     # Activate AA[1] — bypass-stack mana-ability semantics.
     synthetic_state.apply_action({
@@ -508,7 +508,7 @@ def test_resolve_add_charge_counter_mana_mints_w_coins_equal_to_charge_counters(
 
     # Post-resolve: 5 W coins added to p0's pool.
     pool_post = synthetic_state.get_mana_pool(0)
-    assert pool_post == {"W": 5, "U": 0, "B": 0, "R": 0, "G": 0, "C": 0}, (
+    assert pool_post == {"W": 5, "U": 0, "B": 0, "R": 0, "G": 0, "C": 0, "any": 0}, (
         f"AA[1] at charge_counters=5 must mint 5 W coins (first-slice "
         f"deterministic options[0] fallback); got pool={pool_post}"
     )
@@ -545,11 +545,11 @@ def test_resolve_add_charge_counter_mana_mints_to_source_controller(
 
     # p1's pool gets the coins; p0's pool stays empty.
     pool_p1 = synthetic_state.get_mana_pool(1)
-    assert pool_p1 == {"W": 3, "U": 0, "B": 0, "R": 0, "G": 0, "C": 0}, (
+    assert pool_p1 == {"W": 3, "U": 0, "B": 0, "R": 0, "G": 0, "C": 0, "any": 0}, (
         f"AA[1] coins must go to source-controller p1; got pool_p1={pool_p1}"
     )
     pool_p0 = synthetic_state.get_mana_pool(0)
-    assert pool_p0 == {"W": 0, "U": 0, "B": 0, "R": 0, "G": 0, "C": 0}, (
+    assert pool_p0 == {"W": 0, "U": 0, "B": 0, "R": 0, "G": 0, "C": 0, "any": 0}, (
         f"p0's pool must stay empty (source controller is p1); "
         f"got pool_p0={pool_p0}"
     )

@@ -296,6 +296,10 @@ def _rust_stack_obj_sig(d: dict) -> tuple:
     return (None, 0, 0, 0, 0, None, d["controller"], d["source_obj_id"])
 
 
+# Mana-pool keys the native ``fingerprint()`` emits (``player_signature``).
+_FINGERPRINT_MANA_KEYS = frozenset("WUBRGC")
+
+
 def _hash_rust_state(state) -> str:
     """SHA1-12 fingerprint of a Rust GameState, reading via snapshot getters.
 
@@ -334,7 +338,11 @@ def _hash_rust_state(state) -> str:
             tuple(_rust_zone_obj_sig(d) for d in state.library_snapshot(player_id)),
             tuple(_rust_zone_obj_sig(d) for d in state.graveyard_snapshot(player_id)),
             tuple(_rust_zone_obj_sig(d) for d in state.exile_snapshot(player_id)),
-            tuple(sorted(mana.items())),
+            # The native fingerprint hashes the six colour/colourless
+            # slots only (``player_signature`` in
+            # ``state_ops_fingerprint.rs``); the snapshot also carries the
+            # ``"any"`` coin slot (Phase-4e substrate), which it does not.
+            tuple(sorted((k, v) for k, v in mana.items() if k in _FINGERPRINT_MANA_KEYS)),
         ))
     # Battlefield is split across players in Rust but `battlefield_snapshot`
     # already concatenates p0's then p1's in that order, which is what the
