@@ -2673,7 +2673,7 @@ def test_filter_drops_dynamic_pt_formula_grovestrider():
     assert _printing_is_bridge_simple_creature(p) is False
 
 
-def test_filter_drops_dynamic_pt_formula_cosmogoyf_emissary():
+def test_filter_admits_cosmogoyf_drops_emissary_escort():
     """Sister cards to Grovestrider — both carry ``dynamic_pt_formula``
     placeholders that the bridge can't round-trip. Cosmogoyf (0/1
     placeholder; P=exile-count, T=exile-count+1) and Emissary Escort
@@ -2693,7 +2693,10 @@ def test_filter_drops_dynamic_pt_formula_cosmogoyf_emissary():
     )
 
     assert cosmogoyf.dynamic_pt_formula == CardsYouOwnInExilePT(toughness_plus=1)
-    assert _printing_is_bridge_simple_creature(cosmogoyf) is False
+    # Round 84 admitted the ``cosmogoyf`` formula key (Rust's
+    # dynamic_base_pt honours it); Emissary Escort's additive formula
+    # is still dropped at the filter.
+    assert _printing_is_bridge_simple_creature(cosmogoyf) is True
     emissary = printings["Emissary Escort"]
     assert emissary.dynamic_pt_formula == (
         PowerPlusGreatestManaValueOfOtherArtifactsPT()

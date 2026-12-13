@@ -140,8 +140,14 @@ def test_gameobject_byte_size_is_compact():
       after the addition is 88 bytes; bound the upper to 96 to leave
       one ``Option<u32>``-shaped slot of headroom before the next
       bump.
+    - 96 -> 112: 2026-05-21..31 added ``token_supertype_override``,
+      ``original_printing_id: Option<u32>``,
+      ``publicly_known_to_caster_bits``, ``door_states`` and
+      ``phased_out``. The natural size is now 104 bytes; bound the
+      upper to 112 to leave one ``Option<u32>``-shaped slot of
+      headroom before the next bump.
 
-    Catches further field-creep that would blow past 96 bytes (e.g. a
+    Catches further field-creep that would blow past 112 bytes (e.g. a
     String, an Arc-of-anything)."""
     sz = mtg_bot_engine.gameobject_byte_size()
-    assert 16 <= sz <= 96, f"GameObject size unexpected: {sz} bytes"
+    assert 16 <= sz <= 112, f"GameObject size unexpected: {sz} bytes"
