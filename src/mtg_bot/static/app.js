@@ -2425,9 +2425,10 @@ function renderDecision(pending, trail = []) {
   // unless this phase is a stop or yield is off; then it is shown, with the
   // phases passed since the last human answer animated first.
   // Tapping a land for mana is always possible and is not a reason to stop:
-  // a Pass whose only company is land taps is still a lone Pass.
+  // a Pass whose only company is land taps (or other mana abilities, such as
+  // Svyelunite Temple's sacrifice) is still a lone Pass.
   const realOptions = type === 'choose_action'
-    ? pending.options.filter(o => o.type !== 'tap_mana') : null;
+    ? pending.options.filter(o => !isManaOption(o)) : null;
   const solePass = type === 'choose_action' && realOptions.length === 1
     && realOptions[0].type === 'pass';
   // A decision with a real choice ends a pass mode: the player is asked.
@@ -2507,6 +2508,12 @@ function renderDecision(pending, trail = []) {
 // are attached after each renderSnapshot call (since renderSnapshot rebuilds
 // the DOM and would otherwise wipe them).
 
+// A land tap or another mana ability (``mana_ability`` on an activation):
+// always available to a hand-tapper, so it is never a reason to stop.
+function isManaOption(o) {
+  return o.type === 'tap_mana' || (o.type === 'activate' && o.mana_ability === true);
+}
+
 function renderChooseAction(pending) {
   // Group options by the object they affect so a single click on one card
   // maps to one or more candidate actions.
@@ -2537,10 +2544,10 @@ function renderChooseAction(pending) {
 
   // Bottom panel: status + Pass button. Cards / permanents are clickable
   // in-place on the board.
-  const tapOnly = (opts) => opts.every(o => o.type === 'tap_mana');
+  const tapOnly = (opts) => opts.every(isManaOption);
   const playableCount = byCardId.size
     + [...byPermId.values()].filter(opts => !tapOnly(opts)).length;
-  const canTap = [...byPermId.values()].some(opts => opts.some(o => o.type === 'tap_mana'));
+  const canTap = [...byPermId.values()].some(opts => opts.some(isManaOption));
   elsI.prompt.textContent =
     playableCount === 0
       ? (canTap ? 'Your priority: tap lands for mana, or pass.'

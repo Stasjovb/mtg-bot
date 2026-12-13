@@ -185,10 +185,12 @@ def _serialize_action(state: GameState, action: Action, n2id: dict) -> dict:
 
     if isinstance(action, ActivateAbility):
         obj = _find_obj(state, action.source_id)
+        mana_ability = False
         if obj is not None:
             abilities = effective_activated_abilities(state, obj)
             if 0 <= action.ability_index < len(abilities):
                 ability_desc = abilities[action.ability_index].describe()
+                mana_ability = bool(abilities[action.ability_index].is_mana_ability)
             else:
                 ability_desc = f"Ability {action.ability_index}"
             name = obj.printing.name
@@ -200,6 +202,9 @@ def _serialize_action(state: GameState, action: Action, n2id: dict) -> dict:
             "label": f"{name}: {ability_desc}",
             "source_id": action.source_id,
             "ability_index": action.ability_index,
+            # A mana ability (Svyelunite Temple's sacrifice) is, like a land
+            # tap, always there for a hand-tapper: not a reason to stop.
+            "mana_ability": mana_ability,
             "name": name,
             "scryfall_id": n2id.get(name) if obj else None,
         }
