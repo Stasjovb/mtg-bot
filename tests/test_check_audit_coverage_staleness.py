@@ -26,6 +26,7 @@ runs on a fresh checkout without a ``.pyd`` build.
 from __future__ import annotations
 
 import importlib.util
+import shutil
 import subprocess
 import sys
 import textwrap
@@ -35,7 +36,9 @@ import pytest
 
 REPO_ROOT = Path(__file__).resolve().parents[1]
 SCRIPT_PATH = REPO_ROOT / "scripts" / "check_audit_coverage_staleness.py"
-HOOK_PATH = REPO_ROOT / "hooks" / "post-commit"
+# The hook body; ``hooks/post-commit`` is the sh launcher that runs it.
+HOOK_PATH = REPO_ROOT / "hooks" / "post_commit.py"
+LAUNCHER_PATH = REPO_ROOT / "hooks" / "post-commit"
 
 
 def _load_tool():
@@ -1552,9 +1555,8 @@ def test_main_returns_run_exit_code():
 
 
 def _load_hook():
-    # ``hooks/post-commit`` has no ``.py`` suffix, so an explicit
-    # SourceFileLoader is needed (extension-based auto-detection
-    # would reject it).
+    # An explicit SourceFileLoader under a private module name (the
+    # hook is not on sys.path).
     from importlib.machinery import SourceFileLoader
 
     loader = SourceFileLoader(
@@ -1745,3 +1747,59 @@ def test_hook_end_to_end_subprocess_never_blocks():
         f"hook must never block; rc={proc.returncode}\n"
         f"stdout={proc.stdout}\nstderr={proc.stderr}"
     )
+
+
+# ------------------------------------------- post-commit launcher (sh)
+#
+# ``hooks/post-commit`` is a small sh script that finds the repo's venv
+# python and runs ``hooks/post_commit.py`` with it. A ``python3`` shebang
+# hit the Windows Store alias ("Python was not found") and never ran the
+# hook (backlog item 10). These tests drive the launcher in a throwaway
+# repo with a fake venv python, so the real hook (bench + log) never runs.
+
+_needs_sh = pytest.mark.skipif(
+    shutil.which("sh") is None or shutil.which("git") is None,
+    reason="needs sh and git on PATH (Git for Windows ships both)",
+)
+
+
+def _launcher_repo(tmp_path: Path) -> Path:
+    subprocess.run(["git", "init", "-q", str(tmp_path)], check=True)
+    hooks = tmp_path / "hooks"
+    hooks.mkdir()
+    shutil.copy(LAUNCHER_PATH, hooks / "post-commit")
+    (hooks / "post_commit.py").write_text("", encoding="utf-8")
+    return tmp_path
+
+
+def test_launcher_is_an_lf_sh_script():
+    data = LAUNCHER_PATH.read_bytes()
+    assert data.startswith(b"#!/bin/sh\n")
+    assert b"\r" not in data, "a CRLF checkout breaks sh (see .gitattributes)"
+    assert b"post_commit.py" in data
+
+
+@_needs_sh
+def test_launcher_runs_the_hook_with_the_repo_venv_python(tmp_path):
+    repo = _launcher_repo(tmp_path)
+    fake = repo / ".venv" / "bin" / "python"
+    fake.parent.mkdir(parents=True)
+    with open(fake, "w", encoding="utf-8", newline="\n") as f:
+        f.write('#!/bin/sh\necho "$1" > "$(dirname "$0")/ran"\n')
+    fake.chmod(0o755)
+    proc = subprocess.run(
+        ["sh", "hooks/post-commit"], cwd=repo, capture_output=True, text=True,
+    )
+    assert proc.returncode == 0, proc.stderr
+    ran = (fake.parent / "ran").read_text(encoding="utf-8").strip()
+    assert ran.replace("\\", "/").endswith("hooks/post_commit.py")
+
+
+@_needs_sh
+def test_launcher_without_a_venv_skips_and_never_blocks(tmp_path):
+    repo = _launcher_repo(tmp_path)
+    proc = subprocess.run(
+        ["sh", "hooks/post-commit"], cwd=repo, capture_output=True, text=True,
+    )
+    assert proc.returncode == 0
+    assert "no venv python found" in proc.stderr
