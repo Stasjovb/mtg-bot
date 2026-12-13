@@ -81,12 +81,24 @@ __all__ = [
     "LoaderAdmitPolicy",
     "NonAdmittedCardError",
     "DEFAULT_PRODUCTION_DECK_POOL",
+    "ProductionDeckPoolMissing",
 ]
 
 
 # Round-17 enhancement (production-decklists slice). The 17lands EoE
 # deck pool used by self-play / iterate; relative to repo root.
 DEFAULT_PRODUCTION_DECK_POOL = pathlib.Path("data/17lands/eoe_decks.json.gz")
+
+
+class ProductionDeckPoolMissing(FileNotFoundError):
+    """The 17lands EoE deck pool is not on disk.
+
+    ``data/17lands/`` is gitignored (hundreds of MB, regenerable via
+    ``scripts/fetch_17lands_data.py``), so a fresh clone has no pool.
+    A ``FileNotFoundError`` subclass so existing callers keep working;
+    the test suite skips the tests that need the pool on it
+    (``tests/conftest.py``) instead of failing them.
+    """
 
 
 # ---------------------------------------------------------------------------
@@ -14712,7 +14724,7 @@ def load_production_deck(
             if sibling.exists():
                 deck_pool_path = sibling
     if not deck_pool_path.exists():
-        raise FileNotFoundError(
+        raise ProductionDeckPoolMissing(
             f"production deck pool not found at {deck_pool_path}; "
             f"regenerate via scripts/fetch_eoe.py + the 17lands "
             f"sync pipeline if it's missing."
