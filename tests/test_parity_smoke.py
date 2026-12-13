@@ -8675,7 +8675,7 @@ def test_cross_engine_activated_mid_combat_test_c_phase_advance_empties_pool(par
 
     expected_empty = (
         ("B", 0), ("C", 0), ("G", 0),
-        ("R", 0), ("U", 0), ("W", 0),
+        ("R", 0), ("U", 0), ("W", 0), ("any", 0),
     )
     assert py_view_post["mana_pool_p0"] == expected_empty, (
         f"Python: mana_pool_p0 should empty after phase advance "

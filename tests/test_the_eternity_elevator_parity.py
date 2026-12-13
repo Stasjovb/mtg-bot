@@ -208,7 +208,7 @@ _ETERNITY_ELEVATOR_RUST_DICT = {
 }
 
 
-_EMPTY_MANA_POOL = {"W": 0, "U": 0, "B": 0, "R": 0, "G": 0, "C": 0}
+_EMPTY_MANA_POOL = {"W": 0, "U": 0, "B": 0, "R": 0, "G": 0, "C": 0, "any": 0}
 
 
 # ---------------------------------------------------------------------------
@@ -474,7 +474,7 @@ def _seat_eternity_elevator(charge_counters: int):
 
 
 def _py_mana_pool_counts(py, player_id: int) -> dict:
-    """Build a 6-key W/U/B/R/G/C count dict from Python's list-of-coins
+    """Build a W/U/B/R/G/C(+any) count dict from Python's list-of-coins
     mana pool -- mirrors Rust's ``mana_pool_snapshot`` shape for byte-
     equal compare.
     """
