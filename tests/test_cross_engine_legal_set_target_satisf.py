@@ -79,16 +79,11 @@ inject the genuine real-EoE printing into p0's hand → compare
 
 from __future__ import annotations
 
-import pathlib
-import sys
 
 import pytest
 
 # Mirror the sibling probe modules' path bootstrap so cross-tests-dir
 # imports resolve regardless of pytest's rootdir.
-_TESTS_DIR = pathlib.Path(__file__).resolve().parent
-if str(_TESTS_DIR) not in sys.path:
-    sys.path.insert(0, str(_TESTS_DIR))
 
 
 _CARD = "Depressurize"

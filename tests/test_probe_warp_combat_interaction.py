@@ -93,9 +93,6 @@ _SCRIPTS_DIR = pathlib.Path(__file__).resolve().parents[1] / "scripts"
 if str(_SCRIPTS_DIR) not in sys.path:
     sys.path.insert(0, str(_SCRIPTS_DIR))
 
-_TESTS_DIR = pathlib.Path(__file__).resolve().parent
-if str(_TESTS_DIR) not in sys.path:
-    sys.path.insert(0, str(_TESTS_DIR))
 
 
 _BASIC_FOR_COLOR = {
@@ -195,7 +192,7 @@ def _make_adv(card_name, py, rs):
     from mtg_bot.parity.cross_engine import (
         advance_phase_python, compare_fields,
     )
-    from test_trajectory_parity import _step_views
+    from tests.test_trajectory_parity import _step_views
 
     def adv(n):
         for _ in range(n):
@@ -218,7 +215,7 @@ def _warp_cast_into_play(card_name, color, warp_str, real_archetype):
     battlefield, warped, FULL byte-equal throughout.
     """
     from mtg_bot.parity.cross_engine import step_both, step_both_drained
-    from test_trajectory_parity import _step_views
+    from tests.test_trajectory_parity import _step_views
 
     py, rs = _build_real_deck_context(
         card_name, color, real_archetype)
@@ -314,7 +311,7 @@ def test_warp_haste_creature_attacks_same_turn_then_post_combat_exile():
     """
     from mtg_bot.parity.cross_engine import step_both, step_both_drained
     from mtg_bot.legal import legal_actions
-    from test_trajectory_parity import _step_views
+    from tests.test_trajectory_parity import _step_views
 
     card_name = "Red Tiger Mechan"
     real = _verify_warp_admitted(
@@ -440,7 +437,7 @@ def test_warp_nonhaste_creature_cannot_attack_then_exiled_before_combat(
     itself is exiled — the token was never warped).
     """
     from mtg_bot.legal import legal_actions
-    from test_trajectory_parity import _step_views
+    from tests.test_trajectory_parity import _step_views
 
     real = _verify_warp_admitted(
         card_name, warp_str, normal_str, keywords)
