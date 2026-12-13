@@ -6,10 +6,10 @@ This page is the rolling-progress snapshot for the Rust engine port's `Effect` e
 
 ## Headline numbers
 
-- **210 of 236 Python Effect classes covered (89.0%)** — by distinct-class count.
-- **690 of 718 per-card emissions covered (96.1%)** — weighted by how many cards each class appears on. This is the more load-bearing metric: high-frequency classes pull the bulk of cards into Rust even at low class-count coverage.
-- **248 Rust `Effect` variants** in `rust/src/cards.rs` today; 482 parser-claimed printings across the loaded pools.
-- **WARNING: 3 Rust variant(s) with no Python counterpart**: `Effect::ConsultTheStarCharts` -> `ConsultTheStarChartsEffect`, `Effect::ExorciseEffect` -> `ExorciseEffect`, `Effect::TezzeretEmblemBeginCombat` -> `TezzeretEmblemBeginCombat`. This indicates bridge drift — either Python emits the class under a different name, or the Rust variant is unused. Audit `RUST_TO_PYTHON_OVERRIDES` / `RUST_AHEAD_OF_POOL` in `scripts/measure_effect_coverage.py`.
+- **211 of 237 Python Effect classes covered (89.0%)** — by distinct-class count.
+- **693 of 721 per-card emissions covered (96.1%)** — weighted by how many cards each class appears on. This is the more load-bearing metric: high-frequency classes pull the bulk of cards into Rust even at low class-count coverage.
+- **248 Rust `Effect` variants** in `rust/src/cards.rs` today; 483 parser-claimed printings across the loaded pools.
+- **WARNING: 2 Rust variant(s) with no Python counterpart**: `Effect::ConsultTheStarCharts` -> `ConsultTheStarChartsEffect`, `Effect::ExorciseEffect` -> `ExorciseEffect`. This indicates bridge drift — either Python emits the class under a different name, or the Rust variant is unused. Audit `RUST_TO_PYTHON_OVERRIDES` / `RUST_AHEAD_OF_POOL` in `scripts/measure_effect_coverage.py`.
 - **22 Rust variant(s) built ahead of the pool** (allowlisted in `RUST_AHEAD_OF_POOL`): `DealDamageToOpponentCreatureByCardsInGraveyard`, `DealDamageToOpponentCreatureByCreaturesYouControl`, `DealDamageToOpponentCreatureByLandsControlled`, `DealDamageToOpponentCreatureByLifeTotal`, `DealSelfMVDamageToEachCreature`, `EachOpponentLosesLifeEqualToArtifactCount`, `EachOpponentLosesLifeEqualToYourLifeTotal`, `ExileOpponentsNonlandPermanentWithMaxMvUntilLeaves`, `FightTargetCreatureWithTargetCreature`, `GainLifeEqualToArtifactCount`, `GainLifeEqualToYourLifeTotal`, `GrantKeywordsToTargetCreatureUntilEOT`, `PumpCreaturesOpponentsControlUntilCasterNextTurn`, `RemoveChargeCountersFromSourceDelayed`, `ReturnEnchantmentOrCreatureFromYourGraveyardToBattlefield`, `ReturnEnchantmentOrCreatureFromYourGraveyardToHand`, `ReturnExiledPermanentToOwnerTapped`, `SacrificeSourceDelayed`, `ScryN`, `SetBasePTUntilEOT`, `TwoSubjectPumpAndDebuffByArtifactCount`, `WarpExileSelf`. These have no pool card exercising them today and are NOT counted as orphans.
 
 ## Coverage by frequency tier
@@ -22,7 +22,7 @@ Python Effect classes are split by how many cards they appear on. The Rust port 
 
 | Python class | Frequency | Rust support |
 |---|---:|---|
-| `Sequence` | 58 | yes |
+| `Sequence` | 59 | yes |
 | `DrawCards` | 48 | yes |
 | `CreateToken` | 42 | yes |
 | `AddManaToPool` | 35 | yes |
@@ -38,9 +38,9 @@ Python Effect classes are split by how many cards they appear on. The Rust port 
 | `ManifestDread` | 11 | yes |
 | `SearchLibraryForCard` | 10 | yes |
 
-### Frequency 2-9 (56 classes)
+### Frequency 2-9 (57 classes)
 
-- Covered by Rust: **54 / 56** (96.4%)
+- Covered by Rust: **55 / 57** (96.5%)
 
 ### Frequency 1 (165 singletons)
 
@@ -62,8 +62,8 @@ Python Effect classes are split by how many cards they appear on. The Rust port 
 | 9 | `Effect::TapTarget` | `TapTargetArtifactOrCreature` | 2 |
 | 10 | `Effect::UntapTarget` | `UntapTargetOtherPermanent` | 1 |
 | 11 | `Effect::UntapTargetArtifactOrCreatureConditionalCounter` | `UntapTargetArtifactOrCreatureConditionalCounter` | 1 |
-| 12 | `Effect::CreateEmblem` | `CreateEmblem` | 1 |
-| 13 | `Effect::TezzeretEmblemBeginCombat` | `TezzeretEmblemBeginCombat` | 0 |
+| 12 | `Effect::CreateEmblem` | `CreateEmblemWithAbilities` | 2 |
+| 13 | `Effect::TezzeretEmblemBeginCombat` | `TezzeretEmblemBeginCombat` | 1 |
 | 14 | `Effect::Sacrifice` | `SacrificeSelf` | 1 |
 | 15 | `Effect::SacrificeNLandsYouControl` | `SacrificeNLandsYouControl` | 1 |
 | 16 | `Effect::AddCounters` | `PutPlusOneCounterOnTargetCreature` | 7 |
@@ -145,7 +145,7 @@ Python Effect classes are split by how many cards they appear on. The Rust port 
 | 92 | `Effect::DealDamageToOpponentCreatureByLifeTotal` | `DealDamageToOpponentCreatureByLifeTotal` | 0 |
 | 93 | `Effect::PutPlusOneCountersOnSelfPerOtherCreatureOrArtifact` | `PutPlusOneCountersOnSelfPerOtherCreatureOrArtifact` | 1 |
 | 94 | `Effect::SurveilXEqualToArtifactCount` | `Surveil` | 17 |
-| 95 | `Effect::Sequence` | `Sequence` | 58 |
+| 95 | `Effect::Sequence` | `Sequence` | 59 |
 | 96 | `Effect::PumpCreaturesYouControlUntilEOT` | `PumpCreaturesYouControlUntilEOT` | 6 |
 | 97 | `Effect::ReturnCreatureFromYourGraveyardToHand` | `ReturnCreatureFromYourGraveyardToHand` | 3 |
 | 98 | `Effect::ReturnArtifactOrCreatureFromYourGraveyardToHand` | `ReturnCreatureFromYourGraveyardToHand` | 3 |
