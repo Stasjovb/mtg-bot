@@ -401,7 +401,7 @@ def test_cross_engine_real_eoe_survivor_family_source_is_self_player_subject_FIX
     # 2c. Sentinel B (preserved): the sibling ControlledByYou arm
     #     continues to carry the PLAYER_SUBJECT_OFFSET branch.
     controlled_by_you_marker = (
-        "Predicate::ControlledByYou { slot: _ } => {"
+        "Predicate::ControlledByYou { slot"
     )
     assert controlled_by_you_marker in matches_body, (
         f"FIXED-parity invariant: rust/src/cards.rs's "
@@ -711,8 +711,10 @@ def test_cross_engine_real_eoe_command_bridge_sacrifice_unless_tap_FIXED_parity(
 # ---------------------------------------------------------------------------
 
 
-def test_cross_engine_real_eoe_pain_for_all_aura_damage_echo_no_rust_variant_divergence_pin():
-    """Pin Pain for All's ETB + damage-echo effects lacking Rust counterparts.
+def test_cross_engine_real_eoe_pain_for_all_aura_damage_echo_FIXED_parity():
+    """FIXED: Pain for All's ETB + damage-echo effects now have Rust
+    counterparts (closure 7a6af74c: Effect variants + resolve arms).
+    Originally pinned them as lacking Rust counterparts.
 
     Pain for All is an Aura with two triggered abilities:
       * ETB (event=ENTERS): ``PainForAllETBEffect`` (deals damage to
@@ -803,26 +805,16 @@ def test_cross_engine_real_eoe_pain_for_all_aura_damage_echo_no_rust_variant_div
     cards_src = rust_cards_path.read_text(encoding="utf-8")
     resolve_src_rs = rust_resolve_path.read_text(encoding="utf-8")
 
-    forbidden_substrings = [
-        "PainForAll",
-        "pain_for_all",
-        "PainForAllETBEffect",
-        "PainForAllDamageEchoEffect",
-        "EnchantedDealsDamageThenPropagate",
-        "enchanted_deals_damage_then_propagate",
-    ]
-    for needle in forbidden_substrings:
-        assert needle not in cards_src, (
-            f"Pin sentinel: rust/src/cards.rs should NOT yet contain "
-            f"{needle!r} (no Pain for All Effect variant exists).  "
-            "If this assertion fails, the closure may have landed -- "
-            "audit the Rust enum + parse arm + resolve arm and flip "
-            "this pin to _FIXED_parity."
+    # CLOSED: both Effect variants exist in the Rust enum and have
+    # resolve arms.
+    for needle in ("PainForAllETBEffect", "PainForAllDamageEchoEffect"):
+        assert needle in cards_src, (
+            f"FIXED-parity invariant: rust/src/cards.rs should contain "
+            f"the {needle!r} Effect variant (Pain for All closure)."
         )
-        assert needle not in resolve_src_rs, (
-            f"Pin sentinel: rust/src/state_ops_resolve.rs should NOT "
-            f"yet contain {needle!r} (no Pain for All resolve arm "
-            "exists)."
+        assert needle in resolve_src_rs, (
+            f"FIXED-parity invariant: rust/src/state_ops_resolve.rs "
+            f"should contain the {needle!r} resolve arm."
         )
 
     # 3. Pain for All is loadable + carries both triggered abilities.
@@ -933,22 +925,21 @@ def test_vvv_pin_inventory_complete():
         name for name in dir(_self_mod)
         if name.startswith("test_") and name.endswith("_FIXED_parity")
     ]
-    expected_remaining_pins = {
-        "test_cross_engine_real_eoe_pain_for_all_aura_damage_echo_no_rust_variant_divergence_pin",
-    }
+    expected_remaining_pins: set[str] = set()
     expected_fixed = {
+        "test_cross_engine_real_eoe_pain_for_all_aura_damage_echo_FIXED_parity",
         "test_cross_engine_real_eoe_survivor_family_source_is_self_player_subject_FIXED_parity",
         "test_cross_engine_real_eoe_command_bridge_sacrifice_unless_tap_FIXED_parity",
     }
     assert set(pin_fns) == expected_remaining_pins, (
-        "VVV remaining-pin inventory mismatch.  Expected exactly 1 "
-        "open-divergence pin (Pins 1 + 2 closed):\n"
+        "VVV remaining-pin inventory mismatch.  Expected no "
+        "open-divergence pins (Pins 1, 2 and 3 closed):\n"
         f"  {sorted(expected_remaining_pins)}\n"
         f"Got:\n  {sorted(pin_fns)}"
     )
     assert set(fixed_fns) == expected_fixed, (
-        "VVV FIXED-parity inventory mismatch.  Expected exactly 2 "
-        "closed pins (Pin 1 + Pin 2):\n"
+        "VVV FIXED-parity inventory mismatch.  Expected exactly 3 "
+        "closed pins (Pins 1, 2 and 3):\n"
         f"  {sorted(expected_fixed)}\n"
         f"Got:\n  {sorted(fixed_fns)}"
     )

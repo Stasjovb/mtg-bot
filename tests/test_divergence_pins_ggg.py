@@ -586,8 +586,10 @@ def test_cross_engine_real_eoe_defending_player_loses_half_life_rounded_up_bridg
 # ---------------------------------------------------------------------------
 
 
-def test_cross_engine_real_eoe_draw_cards_by_condition_multiplier_bridge_gap_sentinel_divergence_pin():
-    """Pin the bridge gap for the ``DrawCardsByConditionMultiplier``
+def test_cross_engine_real_eoe_draw_cards_by_condition_multiplier_bridge_gap_sentinel_FIXED_parity():
+    """FIXED: the bridge gap for ``DrawCardsByConditionMultiplier`` is closed
+    (Phase 4E Cycle 1; see step 4-5). Originally pinned the gap for the
+    ``DrawCardsByConditionMultiplier``
     effect kind in ``_ta_dict_to_python_effect``; and document the
     Condition-algebra serialization protocol dependency.
 
@@ -729,41 +731,33 @@ def test_cross_engine_real_eoe_draw_cards_by_condition_multiplier_bridge_gap_sen
         "If a field was added, the Condition serialization helper must read it."
     )
 
-    # 4-5. Bridge raises ValueError for the unwired effect kind.
-    unwired_eff_dict = {"kind": "draw_cards_by_condition_multiplier"}
-    with pytest.raises(ValueError) as exc_info:
-        _ta_dict_to_python_effect(unwired_eff_dict)
+    # 4-5. CLOSED (Phase 4E Cycle 1): the bridge now has a
+    #      ``draw_cards_by_condition_multiplier`` arm. It reads a flat
+    #      ``condition_tag`` / ``condition_args`` pair (rehydrated by
+    #      ``_draw_cards_condition_from_tag``), not the nested ``condition``
+    #      sub-dict this pin first anticipated. A dict without
+    #      ``condition_tag`` fails loud; the Cycle-1 tag round-trips.
+    from mtg_bot.effects.conditions import PerDifferentlyNamedLand
 
-    err_msg = str(exc_info.value)
-    assert "draw_cards_by_condition_multiplier" in err_msg, (
-        "Bridge gap sentinel: the ValueError message should mention "
-        "'draw_cards_by_condition_multiplier' so the gap is immediately "
-        "identifiable.  "
-        f"Got message: {err_msg!r}"
+    with pytest.raises(KeyError, match="condition_tag"):
+        _ta_dict_to_python_effect({"kind": "draw_cards_by_condition_multiplier"})
+    fragment = "where X is the number of differently named lands you control"
+    closed = _ta_dict_to_python_effect(
+        {
+            "kind": "draw_cards_by_condition_multiplier",
+            "condition_tag": "per_differently_named_land",
+            "description_fragment": fragment,
+        }
     )
-    assert "unsupported effect kind" in err_msg, (
-        "Bridge gap sentinel: the ValueError should contain "
-        "'unsupported effect kind' confirming the "
-        "_ta_dict_to_python_effect dispatcher produced this error.  "
-        f"Got message: {err_msg!r}"
+    assert isinstance(closed, DrawCardsByConditionMultiplier), (
+        "The draw_cards_by_condition_multiplier bridge arm should build a "
+        f"DrawCardsByConditionMultiplier; got {type(closed).__name__}."
     )
-
-    # Also raises when a nested condition dict is provided (kind is
-    # unrecognised before the condition sub-field would be read).
-    with pytest.raises(ValueError) as exc_info_with_cond:
-        _ta_dict_to_python_effect(
-            {
-                "kind": "draw_cards_by_condition_multiplier",
-                "condition": {"kind": "per_differently_named_land"},
-                "description_fragment": "where X is the number of differently named lands you control",
-            }
-        )
-    err_with_cond = str(exc_info_with_cond.value)
-    assert "draw_cards_by_condition_multiplier" in err_with_cond, (
-        "Bridge gap sentinel (with-condition dict): the ValueError message "
-        "should still mention 'draw_cards_by_condition_multiplier'.  "
-        f"Got message: {err_with_cond!r}"
+    assert isinstance(closed.condition, PerDifferentlyNamedLand), (
+        "condition_tag 'per_differently_named_land' should rehydrate to "
+        f"PerDifferentlyNamedLand(); got {closed.condition!r}."
     )
+    assert closed.description_fragment == fragment
 
     # 6. Condition and Formula are DISTINCT abstract bases (independently
     #    required serialization helpers).

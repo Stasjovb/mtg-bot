@@ -542,7 +542,9 @@ def test_cross_engine_real_eoe_atomic_microsizer_non_creature_etb_summoning_sick
     assert fn_start >= 0, (
         f"Rust source should contain the function signature {fn_sig!r}."
     )
-    fn_body = rust_src[fn_start:fn_start + 3000]
+    # Whole function: up to the next top-level closing brace.
+    fn_end = rust_src.find("\n}\n", fn_start)
+    fn_body = rust_src[fn_start:fn_end if fn_end >= 0 else None]
     assert "if dest_zone == ZONE_BATTLEFIELD {" in fn_body, (
         "Rust's move_source_post_resolve should gate the "
         "summoning_sick stamp on the ZONE_BATTLEFIELD-entry branch. "

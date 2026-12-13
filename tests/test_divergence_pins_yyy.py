@@ -102,7 +102,7 @@ import pathlib
 # ---------------------------------------------------------------------------
 
 
-def test_cross_engine_real_eoe_meltstriders_resolve_aura_fight_FIXED_substrate_landed_resolve_deferred():
+def test_cross_engine_real_eoe_meltstriders_resolve_aura_fight_FIXED_parity():
     """Confirm the honest-stop substrate-landing for Meltstrider's Resolve.
 
     This is the FIXED-half of the pin (the Effect-level closure landed
@@ -240,17 +240,13 @@ def test_cross_engine_real_eoe_meltstriders_resolve_aura_fight_FIXED_substrate_l
     import inspect
 
     filter_src = inspect.getsource(T._filter_deck_to_bridge_supported)
-    # The admit predicates today (3) are basic land, nonbasic mana
-    # land, and simple creature. No simple-aura predicate yet.
-    assert "_printing_is_bridge_simple_aura" not in filter_src, (
-        "If this assertion fails, the Aura attach substrate's Phase 1 "
-        "_printing_is_bridge_simple_aura admit predicate has LANDED -- "
-        "rename this pin from "
-        "_FIXED_substrate_landed_resolve_deferred to _FIXED_parity, "
-        "drop the honest-stop branch in the Rust resolve arm, and add "
-        "a real-EoE byte-equal probe for Meltstrider's Resolve "
-        "driving ENTERS -> EnchantedCreatureFightsTargetEffect through "
-        "the live attached_to host. See "
+    # CLOSED: Aura attach substrate Phase 1 landed -- the admit gate
+    # now has the simple-aura predicate, and the Rust resolve arm is a
+    # real fight (no honest-stop).
+    assert "_printing_is_bridge_simple_aura" in filter_src, (
+        "The production-deck admit gate should carry the Aura attach "
+        "substrate's Phase 1 _printing_is_bridge_simple_aura predicate. "
+        "If it is gone, Aura admission was reverted -- see "
         "docs/AURA_ATTACHMENT_SUBSTRATE_PLAN.md Phase 1."
     )
 
