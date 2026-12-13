@@ -778,6 +778,11 @@ def drive_one_game(
     # ---- Setup ------------------------------------------------------------
     try:
         deck_names = trajectory.load_production_deck(archetype=archetype)
+    except trajectory.ProductionDeckPoolMissing:
+        # The whole pool is absent, not one bad archetype: every game
+        # would fail the same way, so fail loud (the test suite turns
+        # this into a skip) instead of reporting a per-game exception.
+        raise
     except (FileNotFoundError, IndexError) as e:
         result.status = "FAIL_EXCEPTION"
         result.exception_type = type(e).__name__
@@ -1002,6 +1007,11 @@ def drive_one_game_rust_shadow(
     # ---- Setup: identical real-deck loader path to drive_one_game ----
     try:
         deck_names = trajectory.load_production_deck(archetype=archetype)
+    except trajectory.ProductionDeckPoolMissing:
+        # The whole pool is absent, not one bad archetype: every game
+        # would fail the same way, so fail loud (the test suite turns
+        # this into a skip) instead of reporting a per-game exception.
+        raise
     except (FileNotFoundError, IndexError) as e:
         result.status = "FAIL_EXCEPTION"
         result.exception_type = type(e).__name__
