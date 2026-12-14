@@ -21125,9 +21125,10 @@ def test_spell_card_lever_phase1_negative_pins_decline_set():
 
     # Re-anchored 2026-12-13 over the EoE parity pool (the default pool
     # grew the cube + roto cards on 2026-09-27 / 10-03; this pin tracks
-    # the EoE lever, like effect_coverage.PARITY_POOL). Exorcise left:
-    # the parser now builds it as a generic RemoveTargetPermanents the
-    # admit gate does not take; Nexus of Fate joined.
+    # the EoE lever, like effect_coverage.PARITY_POOL). Exorcise left
+    # (the parser builds it as a generic RemoveTargetPermanents) and
+    # came back on 2026-12-14 (that shape maps to the Rust
+    # exorcise_effect variant); Nexus of Fate joined.
     src = OracleParserCardSource(pool="eoe").get_printings()
 
     def g(name):
@@ -21610,6 +21611,10 @@ def test_spell_card_lever_phase1_negative_pins_decline_set():
     # Singularity Rupture). Admit set 42 → 43 (Archenemy's Charm
     # inserted alphabetically between Annul and Beyond the Quiet).
     # ~4,286 17lands decks BLOCKED → PROBED.
+    # **exorcise-bridge (2026-12-14):** Exorcise is back (43 → 44):
+    # its generic ``RemoveTargetPermanents`` exile parse maps to the
+    # Rust ``exorcise_effect`` unit variant
+    # (``trajectory._named_rust_equivalent``).
     assert admitted == [
         "Annul",
         "Archenemy's Charm",
@@ -21619,7 +21624,7 @@ def test_spell_card_lever_phase1_negative_pins_decline_set():
         "Devastating Onslaught",
         "Diplomatic Relations", "Divert Disaster",
         "Don't Make a Sound",
-        "Drill Too Deep", "Emergency Eject",
+        "Drill Too Deep", "Emergency Eject", "Exorcise",
         "Focus Fire", "Get Out", "Gravkill",
         "Invasive Maneuvers",
         "Manifest Dread", "Mutinous Massacre", "Nexus of Fate",
@@ -21635,7 +21640,7 @@ def test_spell_card_lever_phase1_negative_pins_decline_set():
         "Vengeful Possession", "Warping Wail", "Zero Point Ballad",
     ], (
         f"spell-card-bridge admit set drifted: {admitted} (expected "
-        f"exactly the 43 covered+bridged Tier-A spells: the 42 prior "
+        f"exactly the 44 covered+bridged Tier-A spells: the 42 prior "
         f"(33 base + 6 counterspells from Warping Wail Cycle 2 + "
         f"Singularity Rupture + Warping Wail + Coordinated Clobbering) "
         f"+ Archenemy's Charm (flipped by the Archenemy's Charm "
@@ -21658,7 +21663,8 @@ def test_spell_card_lever_phase1_negative_pins_decline_set():
         f"_seat_token_printings nested-mode walk + "
         f"per-mode cast-time binders for modes 0 + 1 via "
         f"warping-wail-cycle-4-flip-p1). Auto-grows further as the "
-        f"remaining Tier-A and per-mode-target modal spells close)")
+        f"remaining Tier-A and per-mode-target modal spells close; "
+        f"Exorcise rejoined via its generic exile shape)")
 
 
 def test_bridge_lander_spell_token_seating_materialize_byte_equal():

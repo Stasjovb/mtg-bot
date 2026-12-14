@@ -5561,6 +5561,42 @@ def _printing_is_bridge_pure_cost_reduction_creature(printing) -> bool:
     return True
 
 
+def _exorcise_generic_shape():
+    """Exorcise as the parser builds it since 2026-09-28: the generic
+    removal grammar's exile over ``artifact | enchantment | (creature &
+    power >= 4)``."""
+    from mtg_bot.effects.generic.targeted_removal import RemoveTargetPermanents
+    from mtg_bot.effects.object_predicates import (
+        HasPowerAtLeast, IsArtifact, IsCreature, IsEnchantment,
+    )
+
+    return RemoveTargetPermanents(
+        action="exile",
+        target_filter=(IsArtifact() | IsEnchantment())
+        | (IsCreature() & HasPowerAtLeast(4)),
+    )
+
+
+def _named_rust_equivalent(eff) -> Optional[tuple[str, str]]:
+    """``(rust kind, Python class)`` of a Rust unit variant whose
+    resolve arm implements exactly this generic Python effect, else
+    ``None``.
+
+    The parser now composes some cards from the generic grammar where
+    the frozen Rust bridge still knows only the card's named unit
+    variant. When the generic instance equals the shape that variant
+    hard-codes (same action, same filter, one target), the two engines
+    run the same rules, so the bridge admits the card through the named
+    variant: Exorcise (``RemoveTargetPermanents`` exile over artifact |
+    enchantment | creature with power 4+, the Rust
+    ``Effect::ExorciseEffect`` arm; ``tests/test_exorcise_parity.py``
+    probes the arm leg by leg). Any other generic shape stays
+    unserialized (``None``)."""
+    if type(eff).__name__ == "RemoveTargetPermanents" and eff == _exorcise_generic_shape():
+        return ("exorcise_effect", "ExorciseEffect")
+    return None
+
+
 def _spell_effect_is_covered_and_bridged(printing) -> bool:
     """True iff every Effect class the printing's ``spell_effect``
     emits is in the LIVE covered+bridged set.
@@ -5582,6 +5618,29 @@ def _spell_effect_is_covered_and_bridged(printing) -> bool:
         card_effect_classes,
     )
 
+    eq = _named_rust_equivalent(getattr(printing, "spell_effect", None))
+    if eq is not None:
+        # The spell effect is a generic shape a named Rust variant
+        # implements exactly (``_named_rust_equivalent``): that variant
+        # must exist; the rest of the card is checked as usual. (The
+        # named Python class is no longer emitted by any card, so it is
+        # not in the covered set's pool-side vocabulary.)
+        from types import SimpleNamespace
+
+        from mtg_bot.parity.effect_coverage import (
+            collect_rust_effect_variants, map_rust_to_python,
+        )
+
+        if eq[1] not in {map_rust_to_python(v) for v in collect_rust_effect_variants()}:
+            return False
+        rest = SimpleNamespace(
+            name=getattr(printing, "name", "?"),
+            spell_effect=None,
+            triggered_abilities=printing.triggered_abilities,
+            activated_abilities=getattr(printing, "activated_abilities", ()),
+            static_abilities=getattr(printing, "static_abilities", ()),
+        )
+        return card_effect_classes(rest).issubset(covered_python_class_set())
     emitted = card_effect_classes(printing)
     if not emitted:
         return False  # no introspectable effect — never spuriously OK
@@ -6249,6 +6308,14 @@ def _python_spell_effect_to_dict(spell_effect) -> Optional[dict]:
         # grow, no hardcoded list — the §2 teeth).
         if isinstance(eff, ExorciseEffect):
             return {"kind": "exorcise_effect"}
+        # A generic shape a named Rust unit variant implements exactly
+        # (``_named_rust_equivalent``): Exorcise's parse since
+        # 2026-09-28 (``RemoveTargetPermanents`` exile over artifact |
+        # enchantment | creature with power 4+) -> the same
+        # ``exorcise_effect`` dict, so the card is bridged again.
+        _eq = _named_rust_equivalent(eff)
+        if _eq is not None:
+            return {"kind": _eq[0]}
         # Close Encounter — additional-cost-choice closure (Cycle 3,
         # 2026-05-21; ~16,098 17lands decks — highest-deck-count
         # BLOCKED card in the substrate-gated tier). Pid-FREE

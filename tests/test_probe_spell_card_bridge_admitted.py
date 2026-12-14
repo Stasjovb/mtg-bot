@@ -339,6 +339,13 @@ pytestmark = pytest.mark.skipif(
 # Admit set 42 → 43 (Archenemy's Charm inserted alphabetically
 # between Annul and Beyond the Quiet). ~4,286 17lands decks
 # BLOCKED → PROBED.
+# **Exorcise back in (2026-12-14, ``feature/exorcise-bridge``).** Its
+# 2026-09-28 generic parse (``RemoveTargetPermanents`` exile over
+# artifact | enchantment | creature with power 4+) is the exact shape
+# the Rust ``Effect::ExorciseEffect`` unit arm hard-codes, so
+# ``trajectory._named_rust_equivalent`` serializes it to
+# ``exorcise_effect`` and the covered gate checks that Rust variant.
+# Admit set 43 → 44 (Exorcise between Emergency Eject and Focus Fire).
 _PHASE1_ADMITTED_AT_THIS_HEAD = [
     "Annul",
     "Archenemy's Charm",
@@ -349,6 +356,7 @@ _PHASE1_ADMITTED_AT_THIS_HEAD = [
     "Diplomatic Relations", "Divert Disaster",
     "Don't Make a Sound",
     "Drill Too Deep", "Emergency Eject",
+    "Exorcise",
     "Focus Fire", "Get Out", "Gravkill",
     "Invasive Maneuvers",
     "Manifest Dread",
