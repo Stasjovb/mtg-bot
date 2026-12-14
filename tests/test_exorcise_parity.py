@@ -47,17 +47,24 @@ IsEnchantment() | (IsCreature() & HasPowerAtLeast(4)))``) instead of the
 opaque ``ExorciseEffect()``. Nothing printed was dropped -- the old
 class encoded the same rules with its parameters hidden in code -- but
 the frozen Rust bridge only knows the unit variant, so the serializer /
-admit-gate / covered-class pins are now ``*_divergence_pin`` tests. The
+admit-gate / covered-class pins became ``*_divergence_pin`` tests. The
 Rust resolve-arm pins and the real-printing field-view probe (same
 rules on both sides) stay parity tests.
+
+**2026-12-14 update (``feature/exorcise-bridge``):** the bridge maps
+that exact generic shape back to the Rust ``exorcise_effect`` unit
+variant (``trajectory._named_rust_equivalent``), so the serializer and
+admit-gate pins are parity tests again. Only the covered-class pin
+stays a divergence: no printing emits ``ExorciseEffect`` any more.
 
 Covered:
 
 - Real Duskmourn printing's spell_effect is the generic exile shape.
-- Divergence pins: no reverse-serializer dict for it; the Rust unit
-  dict still bridges to ``ExorciseEffect()``; the card no longer passes
-  ``_printing_is_bridge_simple_spell``; ``ExorciseEffect`` is no longer
-  a covered class.
+- The generic exile shape serializes to the Rust unit dict
+  ``exorcise_effect``, which bridges back to ``ExorciseEffect()``; the
+  card passes ``_printing_is_bridge_simple_spell``; near misses (destroy,
+  another power threshold, two targets) do not map.
+- Divergence pin: ``ExorciseEffect`` is no longer a covered class.
 - Rust resolve arm exiles each leg of the 3-way OR (artifact;
   enchantment; 4+ power creature) and fizzles silently on a
   non-matching creature (3/3 with effective power 3).
@@ -114,20 +121,24 @@ def test_real_exorcise_spell_effect_composes_the_generic_exile():
 
 
 # -------------------------------------------------------------------
-# Bridge divergence pins (2026-09-28). The old ``ExorciseEffect`` shape
-# encoded exactly the printed rules -- nothing was dropped; the
-# divergence is representational: the frozen Rust bridge only knows the
-# opaque ``Effect::ExorciseEffect`` unit variant and has no arm for the
-# generic ``RemoveTargetPermanents`` exile over a composed OR filter.
-# Closure path: a Rust ``RemoveTargetPermanents`` / composed-filter arm
-# + the reverse serializer; then these pins invert back to parity.
+# Bridge pins. 2026-09-28: the old ``ExorciseEffect`` shape encoded
+# exactly the printed rules -- nothing was dropped; the divergence was
+# representational: the frozen Rust bridge only knows the opaque
+# ``Effect::ExorciseEffect`` unit variant and has no arm for the generic
+# ``RemoveTargetPermanents`` exile over a composed OR filter.
+# 2026-12-14: ``trajectory._named_rust_equivalent`` maps that exact
+# shape to the unit variant, so serializer and admit gate are parity
+# again; the covered-class pin below stays a divergence.
 # -------------------------------------------------------------------
 
 
-def test_exorcise_serializer_round_trip_generic_exile_divergence_pin():
-    """The reverse serializer has no dict for the generic exile shape
-    (``None``), while the Rust unit dict still round-trips to the old
-    ``ExorciseEffect()`` -- which is no longer what Python parses."""
+def test_exorcise_serializer_round_trip_generic_exile():
+    """**Parity again (2026-12-14, ``feature/exorcise-bridge``).** The
+    reverse serializer maps the generic exile shape to the Rust unit
+    dict ``exorcise_effect`` (``trajectory._named_rust_equivalent``: the
+    shape the unit arm hard-codes), which bridges back to the old
+    ``ExorciseEffect()`` -- a different Python object with the same
+    rules (the resolve-arm probes below)."""
     from mtg_bot.cards.source import get_active_source
     from mtg_bot.effects.bespoke import ExorciseEffect
     from mtg_bot.parity import trajectory
@@ -136,24 +147,42 @@ def test_exorcise_serializer_round_trip_generic_exile_divergence_pin():
     p = get_active_source().get_printings().get("Exorcise")
     if p is None:
         pytest.skip("Exorcise absent from active CardSource")
-    assert trajectory._python_spell_effect_to_dict(p.spell_effect) is None
+    assert trajectory._python_spell_effect_to_dict(p.spell_effect) == {"kind": "exorcise_effect"}
     rebuilt = _ta_dict_to_python_effect({"kind": "exorcise_effect"})
     assert isinstance(rebuilt, ExorciseEffect)
     assert rebuilt != p.spell_effect
 
 
-def test_exorcise_bridge_admit_gate_generic_exile_divergence_pin():
-    """Exorcise no longer passes ``_printing_is_bridge_simple_spell``:
-    its generic exile shape is neither covered-and-bridged nor
-    reverse-serializable (the per-tooth gates below)."""
+def test_exorcise_bridge_admit_gate_generic_exile():
+    """**Parity again (2026-12-14).** Exorcise passes
+    ``_printing_is_bridge_simple_spell`` once more: its generic exile
+    shape is covered through the Rust ``ExorciseEffect`` variant and
+    reverse-serializable. A near miss (another power threshold, or
+    destroy instead of exile) stays out."""
     from mtg_bot.cards.source import get_active_source
     from mtg_bot.parity import trajectory
 
     p = get_active_source().get_printings().get("Exorcise")
     if p is None:
         pytest.skip("Exorcise absent from active CardSource")
-    assert trajectory._printing_is_bridge_simple_spell(p) is False
-    assert trajectory._python_spell_effect_to_dict(p.spell_effect) is None
+    assert trajectory._printing_is_bridge_simple_spell(p) is True
+    assert trajectory._spell_effect_is_covered_and_bridged(p) is True
+    import dataclasses
+
+    from mtg_bot.effects.object_predicates import (
+        HasPowerAtLeast, IsArtifact, IsCreature, IsEnchantment,
+    )
+
+    shape = _exorcise_generic_shape()
+    for near in (
+        dataclasses.replace(shape, action="destroy"),
+        dataclasses.replace(shape, target_filter=(IsArtifact() | IsEnchantment())
+                            | (IsCreature() & HasPowerAtLeast(3))),
+        dataclasses.replace(shape, count_max=2),
+    ):
+        assert trajectory._named_rust_equivalent(near) is None
+        assert trajectory._python_spell_effect_to_dict(near) is None
+    assert trajectory._named_rust_equivalent(None) is None
 
 
 def test_exorcise_class_no_longer_emitted_divergence_pin():
@@ -416,7 +445,7 @@ def test_cross_engine_real_eoe_exorcise_parity(
 
     **Honest split (§2).** The Effect closes byte-equal AND the
     full Sorcery auto-joins the spell-card-bridge admit set (pinned
-    in ``test_exorcise_passes_bridge_admit_gate``).
+    in ``test_exorcise_bridge_admit_gate_generic_exile``).
 
     **Deterministic, no RNG. Empty libraries on both engines** so
     no library reads happen during resolve.
