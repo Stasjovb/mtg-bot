@@ -46,6 +46,7 @@ from mtg_bot.game import (
 )
 from mtg_bot.game_records import GameRecorder
 from mtg_bot.round_numbers import round_of
+from mtg_bot.win_meter import win_meter
 
 DECISION_TIMEOUT = 600  # 10 minutes of inactivity kills the game thread
 _SESSION_LIMIT = 20     # evict oldest sessions when exceeded
@@ -671,6 +672,11 @@ class InteractiveSession:
     # The most steps kept in the trail (a long run without a decision).
     TRAIL_LIMIT = 200
 
+    # Every snapshot of the game, each with its win meter, for the game
+    # review once the game is over (``review_snapshots``). The live
+    # snapshot (``_snapshot``) never carries the meter.
+    _history: list = field(default_factory=list, repr=False)
+
     def update_snapshot(self, snap: dict) -> None:
         with self._lock:
             log_len = len(snap.get("log") or [])
@@ -697,6 +703,19 @@ class InteractiveSession:
         """A decision was answered: the steps from now on are the next trail."""
         with self._lock:
             self._trail = []
+
+    def record(self, snap: dict, state: GameState) -> None:
+        """Add ``snap`` (taken from ``state``) to the review history."""
+        entry = dict(snap)
+        entry["win_meter"] = win_meter(state)
+        with self._lock:
+            prev = len(self._history[-1]["log"]) if self._history else 0
+            entry["log_since_last"] = list(entry["log"][prev:])
+            self._history.append(entry)
+
+    def review_snapshots(self) -> list[dict]:
+        with self._lock:
+            return list(self._history)
 
     def mark_over(self, result: dict) -> None:
         with self._lock:
@@ -848,6 +867,11 @@ def create_session(
     for agent in {human_player_id: human_agent, **seat_agents}.values():
         agent.on_answered = session.clear_trail
 
+    def on_snapshot(s) -> None:
+        snap = enrich_fn(s)
+        session.update_snapshot(snap)
+        session.record(snap, s)
+
     def run() -> None:
         try:
             state = simulate_game(
@@ -857,7 +881,7 @@ def create_session(
                 game_format=game_format,
                 seed=seed,
                 max_turns=max_turns,
-                on_snapshot=lambda s: session.update_snapshot(enrich_fn(s)),
+                on_snapshot=on_snapshot,
                 # "priority" so the board updates after every applied action
                 # and around stack resolutions, not only at end of step —
                 # otherwise plays-during-a-step look like no-ops in the UI
@@ -865,6 +889,8 @@ def create_session(
                 snapshot_granularity="priority",
                 starting_player_idx=starting_player_idx,
             )
+            # The review ends on the final position (the result).
+            session.record(enrich_fn(state), state)
             result = {
                 "winner_id": state.winner_id,
                 "is_draw": state.is_draw,
