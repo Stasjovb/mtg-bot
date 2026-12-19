@@ -18,12 +18,21 @@ from __future__ import annotations
 
 from typing import TYPE_CHECKING, Any
 
-from mtg_bot.search.heuristic_evaluator import MtgHeuristicEvaluator
-
 if TYPE_CHECKING:
     from mtg_bot.game import GameState
 
-_EVALUATOR = MtgHeuristicEvaluator()
+_EVALUATOR: Any = None
+
+
+def _evaluator() -> Any:
+    # Imported on first use: the search package pulls in torch, which the
+    # web app must not load at start-up.
+    global _EVALUATOR
+    if _EVALUATOR is None:
+        from mtg_bot.search.heuristic_evaluator import MtgHeuristicEvaluator
+
+        _EVALUATOR = MtgHeuristicEvaluator()
+    return _EVALUATOR
 
 
 def win_meter(state: "GameState") -> dict[str, Any]:
@@ -36,5 +45,5 @@ def win_meter(state: "GameState") -> dict[str, Any]:
         return {"p0": p0, "source": "result"}
     # The evaluator reads a raw engine state (no search adapter: wrapping
     # the live state would replace its players' agents).
-    value = _EVALUATOR._evaluate_nonterminal(state, 0)
+    value = _evaluator()._evaluate_nonterminal(state, 0)
     return {"p0": round((value + 1.0) / 2.0, 3), "source": "heuristic"}
